@@ -1,0 +1,404 @@
+/*
+ * Verivis — Shared Design System
+ * All pages import this for consistent colors, fonts, and base components.
+ */
+
+@import url('https://fonts.googleapis.com/css2?family=Crimson+Pro:ital,wght@0,300;0,400;0,500;0,600;0,700;1,300;1,400;1,500&family=JetBrains+Mono:wght@300;400;500;600&display=swap');
+
+/* ── Color Tokens ── */
+
+:root, [data-theme="light"] {
+  --bg: #faf8f4;
+  --bg-paper: #ffffff;
+  --bg-hover: #f5f3ee;
+  --border: #d4d0c8;
+  --border-light: #e8e4dc;
+  --rule: #c0bbb0;
+  --text: #1a1a1a;
+  --text-body: #2d2d2d;
+  --text-dim: #6b6560;
+  --text-faint: #9a948c;
+  --text-bright: #111;
+  --accent: #8b1a1a;
+  --accent-hover: #a62020;
+  --blue: #1a4b8b;
+  --green: #2d6a4f;
+  --purple: #6b3fa0;
+  --amber: #a06800;
+  --red: #8b1a1a;
+  --theorem-bg: #f0ede6;
+  --theorem-border: #c8c0b0;
+  --canvas-bg: #f5f2ec;
+  --canvas-line: rgba(0,0,0,0.08);
+  --canvas-text: rgba(0,0,0,0.4);
+  --insight-bg: rgba(26,75,139,0.05);
+  --insight-border: var(--blue);
+  --btn-bg: var(--bg);
+  --btn-border: var(--border);
+  --btn-text: var(--text-dim);
+  --btn-active-bg: #e8e4dc;
+  --btn-active-border: var(--border);
+  --btn-active-text: var(--text);
+  --slider-track: #d4d0c8;
+  --slider-thumb: var(--text);
+  /* Canvas accent colors */
+  --c-green: #2d6a4f;
+  --c-blue: #1a4b8b;
+  --c-purple: #6b3fa0;
+  --c-amber: #a06800;
+  --c-red: #8b1a1a;
+}
+
+[data-theme="dark"] {
+  --bg: #111111;
+  --bg-paper: #181818;
+  --bg-hover: #1e1e1e;
+  --border: #333;
+  --border-light: #2a2a2a;
+  --rule: #444;
+  --text: #e8e4dc;
+  --text-body: #ccc8c0;
+  --text-dim: #888480;
+  --text-faint: #666;
+  --text-bright: #f0ece4;
+  --accent: #d44040;
+  --accent-hover: #e85050;
+  --blue: #6a9fd8;
+  --green: #5aab82;
+  --purple: #a78bfa;
+  --amber: #e0a030;
+  --red: #d44040;
+  --theorem-bg: #1c1c1c;
+  --theorem-border: #333;
+  --canvas-bg: #141414;
+  --canvas-line: rgba(255,255,255,0.06);
+  --canvas-text: rgba(255,255,255,0.3);
+  --insight-bg: rgba(106,159,216,0.06);
+  --insight-border: var(--blue);
+  --btn-bg: #1e1e1e;
+  --btn-border: #333;
+  --btn-text: #888;
+  --btn-active-bg: #2a2a2a;
+  --btn-active-border: #555;
+  --btn-active-text: var(--text);
+  --slider-track: #444;
+  --slider-thumb: var(--text);
+  --c-green: #5aab82;
+  --c-blue: #6a9fd8;
+  --c-purple: #a78bfa;
+  --c-amber: #e0a030;
+  --c-red: #d44040;
+}
+
+/* ── Reset & Base ── */
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'Crimson Pro', 'Georgia', 'Times New Roman', serif;
+  font-size: 18px;
+  line-height: 1.65;
+  -webkit-font-smoothing: antialiased;
+  transition: background 0.3s, color 0.3s;
+}
+
+/* ── Theme Toggle ── */
+
+.theme-toggle {
+  position: fixed;
+  top: 20px;
+  right: 24px;
+  z-index: 200;
+  background: var(--bg-paper);
+  border: 1px solid var(--border);
+  color: var(--text-dim);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  padding: 6px 14px;
+  cursor: pointer;
+  transition: background 0.2s, border-color 0.2s, color 0.2s;
+  letter-spacing: 0.5px;
+}
+.theme-toggle:hover {
+  border-color: var(--text-faint);
+  color: var(--text);
+}
+
+/* ── Buttons ── */
+
+.btn {
+  background: var(--btn-bg);
+  border: 1px solid var(--btn-border);
+  color: var(--btn-text);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  font-weight: 400;
+  padding: 5px 14px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  letter-spacing: 0.3px;
+}
+.btn:hover {
+  border-color: var(--text-faint);
+  color: var(--text);
+}
+.btn.active {
+  background: var(--btn-active-bg);
+  border-color: var(--btn-active-border);
+  color: var(--btn-active-text);
+  font-weight: 500;
+}
+
+/* ── Controls ── */
+
+.ctrl-row {
+  display: flex;
+  gap: 20px;
+  align-items: center;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+}
+.ctrl-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.ctrl-group label {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px;
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 1.5px;
+  color: var(--text-faint);
+  white-space: nowrap;
+}
+.ctrl-group input[type="range"] {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 110px;
+  height: 2px;
+  background: var(--slider-track);
+  border-radius: 1px;
+  outline: none;
+  cursor: pointer;
+}
+.ctrl-group input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--slider-thumb);
+  cursor: pointer;
+}
+.ctrl-val {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 12px;
+  color: var(--text-bright);
+  min-width: 28px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ── Panels & Canvas ── */
+
+.panel {
+  background: var(--bg-paper);
+  border: 1px solid var(--border-light);
+  padding: 16px 20px;
+  position: relative;
+  overflow: hidden;
+  transition: background 0.3s, border-color 0.3s;
+}
+.panel + .panel { margin-top: 6px; }
+
+.canvas-row { display: flex; gap: 8px; }
+.canvas-box {
+  flex: 1;
+  position: relative;
+  overflow: hidden;
+  background: var(--canvas-bg);
+  border: 1px solid var(--border-light);
+  transition: background 0.3s;
+}
+.canvas-box canvas { display: block; width: 100%; height: 100%; }
+.canvas-box .clabel {
+  position: absolute;
+  top: 5px;
+  left: 8px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 9px;
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  color: var(--text-faint);
+  pointer-events: none;
+  opacity: 0.6;
+}
+
+/* ── Metrics ── */
+
+.metric-row {
+  display: flex;
+  gap: 24px;
+  margin-top: 10px;
+  flex-wrap: wrap;
+}
+.metric {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  color: var(--text-dim);
+}
+.metric span { font-weight: 500; }
+.metric .g { color: var(--green); }
+.metric .b { color: var(--blue); }
+.metric .p { color: var(--purple); }
+.metric .a { color: var(--amber); }
+.metric .r { color: var(--red); }
+
+/* ── Insight Callouts ── */
+
+.insight {
+  margin-top: 14px;
+  padding: 14px 18px;
+  background: var(--insight-bg);
+  border-left: 3px solid var(--insight-border);
+  font-size: 16px;
+  color: var(--text-body);
+  line-height: 1.6;
+}
+.insight strong {
+  font-family: 'Crimson Pro', serif;
+  color: var(--text-bright);
+  font-weight: 700;
+  font-style: italic;
+}
+
+/* ── Legends ── */
+
+.legend-row {
+  display: flex;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-top: 8px;
+}
+.legend-item {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px;
+  color: var(--text-dim);
+}
+.legend-dot { width: 8px; height: 8px; border-radius: 50%; }
+
+/* ── Pipeline Diagrams ── */
+
+.pipeline {
+  display: flex;
+  align-items: center;
+  gap: 0;
+  overflow-x: auto;
+  padding: 8px 0;
+}
+.pipe-stage {
+  background: var(--bg-paper);
+  border: 1px solid var(--border);
+  padding: 10px 14px;
+  min-width: 120px;
+  text-align: center;
+  transition: border-color 0.3s, background 0.3s;
+}
+.pipe-stage.active { border-color: var(--blue); }
+.pipe-stage .ps-label {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 9px;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  color: var(--text-dim);
+  margin-bottom: 6px;
+}
+.pipe-stage canvas { display: block; width: 100%; height: 60px; }
+.pipe-arrow {
+  font-size: 16px;
+  color: var(--text-faint);
+  padding: 0 6px;
+  flex-shrink: 0;
+}
+
+/* ── Theorem Boxes ── */
+
+.theorem-box {
+  background: var(--theorem-bg);
+  border: 1px solid var(--theorem-border);
+  padding: 24px 28px;
+  margin: 32px 0;
+}
+.theorem-box .label {
+  font-family: 'Crimson Pro', serif;
+  font-weight: 700;
+  font-size: 15px;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  color: var(--text-dim);
+  margin-bottom: 10px;
+}
+.theorem-box p {
+  font-size: 16px;
+  color: var(--text-body);
+  line-height: 1.6;
+}
+.theorem-box code {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 13px;
+  background: rgba(0,0,0,0.05);
+  padding: 2px 6px;
+  border-radius: 2px;
+}
+[data-theme="dark"] .theorem-box code {
+  background: rgba(255,255,255,0.08);
+}
+
+/* ── References ── */
+
+.ref-list {
+  list-style: none;
+  counter-reset: ref;
+}
+.ref-list li {
+  counter-increment: ref;
+  font-size: 15px;
+  color: var(--text-body);
+  margin-bottom: 10px;
+  padding-left: 36px;
+  position: relative;
+  line-height: 1.55;
+}
+.ref-list li::before {
+  content: "[" counter(ref) "]";
+  position: absolute;
+  left: 0;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 12px;
+  color: var(--text-faint);
+  top: 2px;
+}
+.ref-list a {
+  color: var(--blue);
+  text-decoration: none;
+  border-bottom: 1px solid transparent;
+  transition: border-color 0.15s;
+}
+.ref-list a:hover {
+  border-bottom-color: var(--blue);
+}
+
+/* ── Responsive ── */
+
+@media (max-width: 800px) {
+  .canvas-row { flex-direction: column; }
+  .pipeline { flex-wrap: wrap; gap: 8px; }
+  .pipe-arrow { display: none; }
+  .theme-toggle { top: 12px; right: 12px; padding: 5px 10px; }
+}

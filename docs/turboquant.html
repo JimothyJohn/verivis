@@ -1,0 +1,1291 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TurboQuant — Verivis</title>
+<link rel="stylesheet" href="verivis.css">
+<style>
+  .page { max-width: 900px; margin: 0 auto; padding: 0 32px 80px; }
+
+  /* ── Header ── */
+  header {
+    padding: 64px 0 12px;
+    border-bottom: 1px solid var(--rule);
+    margin-bottom: 48px;
+    position: relative;
+  }
+  header .back {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    color: var(--text-faint);
+    text-decoration: none;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    transition: color 0.15s;
+    display: inline-block;
+    margin-bottom: 20px;
+  }
+  header .back:hover { color: var(--text-dim); }
+
+  header h1 {
+    font-family: 'Crimson Pro', serif;
+    font-weight: 700;
+    font-size: 40px;
+    letter-spacing: -0.5px;
+    color: var(--text-bright);
+    line-height: 1.15;
+    margin-bottom: 8px;
+  }
+  header .sub {
+    font-size: 16px;
+    font-style: italic;
+    color: var(--text-dim);
+    line-height: 1.5;
+  }
+  header .sub a {
+    color: var(--blue);
+    text-decoration: none;
+    border-bottom: 1px solid transparent;
+    transition: border-color 0.15s;
+  }
+  header .sub a:hover { border-bottom-color: var(--blue); }
+
+  header .authors {
+    font-size: 14px;
+    color: var(--text-faint);
+    margin-top: 6px;
+    font-style: italic;
+  }
+
+  /* ── Sections ── */
+  .tq-section {
+    margin-top: 56px;
+    padding-top: 32px;
+    border-top: 1px solid var(--rule);
+  }
+  .section-head {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+    margin-bottom: 8px;
+  }
+  .section-num {
+    font-family: 'Crimson Pro', serif;
+    font-weight: 400;
+    font-size: 22px;
+    color: var(--text-dim);
+  }
+  .section-title {
+    font-family: 'Crimson Pro', serif;
+    font-weight: 600;
+    font-size: 24px;
+    color: var(--text-bright);
+    letter-spacing: -0.3px;
+  }
+  .section-desc {
+    font-size: 17px;
+    color: var(--text-body);
+    margin-bottom: 20px;
+    max-width: 700px;
+    line-height: 1.6;
+    text-align: justify;
+    hyphens: auto;
+  }
+</style>
+</head>
+<body>
+<button class="theme-toggle" id="themeToggle" aria-label="Toggle dark/light mode">dark</button>
+
+<div class="page">
+
+<header>
+  <a class="back" href="index.html">&larr; Verivis</a>
+  <h1>TurboQuant: Near-Optimal Vector Quantization</h1>
+  <p class="sub">Interactive visual guide to online vector quantization with near-optimal distortion rate
+    &mdash; <a href="https://arxiv.org/abs/2504.19874" target="_blank">arXiv:2504.19874</a></p>
+  <p class="authors">Zandieh, Daliri, Hadian, Mirrokni &mdash; Google Research / NYU / DeepMind, 2025</p>
+</header>
+
+<!-- ══════════════════════════════════════════════════ -->
+<!-- SECTION 1: The Rotation Trick                      -->
+<!-- ══════════════════════════════════════════════════ -->
+<section class="tq-section" id="s1">
+  <div class="section-head"><span class="section-num">1.</span><h2 class="section-title">The Rotation Trick</h2></div>
+  <p class="section-desc">
+    Any worst-case vector, once randomly rotated, has coordinates that follow a predictable Beta distribution
+    (Gaussian-like in high dimensions). This is what makes per-coordinate scalar quantization work.
+  </p>
+  <div class="ctrl-row">
+    <div class="ctrl-group">
+      <label>Dim d</label>
+      <input type="range" id="s1dim" min="4" max="64" step="4" value="32">
+      <span class="ctrl-val" id="s1dimV">32</span>
+    </div>
+    <button class="btn" id="s1new">New Vector</button>
+    <button class="btn" id="s1spike">Spike Vector</button>
+    <button class="btn" id="s1rotate">Rotate!</button>
+    <button class="btn" id="s1clear">Clear Histogram</button>
+  </div>
+  <div class="panel">
+    <div class="canvas-row" style="height:200px">
+      <div class="canvas-box">
+        <div class="clabel">vector coordinates</div>
+        <canvas id="s1bars"></canvas>
+      </div>
+      <div class="canvas-box">
+        <div class="clabel">coordinate distribution</div>
+        <canvas id="s1hist"></canvas>
+      </div>
+    </div>
+    <div class="metric-row" id="s1metrics"></div>
+    <div class="legend-row">
+      <div class="legend-item"><div class="legend-dot" style="background:var(--c-green)"></div>Original</div>
+      <div class="legend-item"><div class="legend-dot" style="background:var(--c-blue)"></div>After rotation</div>
+      <div class="legend-item"><div class="legend-dot" style="background:var(--c-amber)"></div>Beta PDF</div>
+    </div>
+  </div>
+  <div class="insight">
+    <strong>Key insight:</strong> No matter what the original vector looks like — even a single spike —
+    after random rotation every coordinate is drawn from the same Beta distribution.
+    In high dimensions, coordinates become nearly independent. This lets us quantize each one separately.
+  </div>
+</section>
+
+<!-- ══════════════════════════════════════════════════ -->
+<!-- SECTION 2: Optimal Scalar Quantization             -->
+<!-- ══════════════════════════════════════════════════ -->
+<section class="tq-section" id="s2">
+  <div class="section-head"><span class="section-num">2.</span><h2 class="section-title">Optimal Scalar Quantization</h2></div>
+  <p class="section-desc">
+    Given the known Beta distribution, the Lloyd-Max algorithm finds the optimal centroid positions
+    that minimize mean-squared error for each bit-width. Each coordinate snaps to its nearest centroid.
+  </p>
+  <div class="ctrl-row">
+    <div class="ctrl-group">
+      <label>Bits</label>
+      <button class="btn active" data-s2b="1">1</button>
+      <button class="btn" data-s2b="2">2</button>
+      <button class="btn" data-s2b="3">3</button>
+      <button class="btn" data-s2b="4">4</button>
+    </div>
+    <div class="ctrl-group">
+      <label>Dim d</label>
+      <input type="range" id="s2dim" min="8" max="128" step="8" value="64">
+      <span class="ctrl-val" id="s2dimV">64</span>
+    </div>
+  </div>
+  <div class="panel">
+    <div class="canvas-box" style="height:220px">
+      <div class="clabel">distribution + quantization bins</div>
+      <canvas id="s2canvas"></canvas>
+    </div>
+    <div class="metric-row" id="s2metrics"></div>
+  </div>
+  <div class="insight">
+    <strong>Key insight:</strong> The centroids are NOT equally spaced — they concentrate where the distribution
+    has more mass (near zero). This non-uniform placement is what achieves near-optimal MSE, within 2.7&times; of
+    the information-theoretic lower bound.
+  </div>
+</section>
+
+<!-- ══════════════════════════════════════════════════ -->
+<!-- SECTION 3: Full Pipeline                           -->
+<!-- ══════════════════════════════════════════════════ -->
+<section class="tq-section" id="s3">
+  <div class="section-head"><span class="section-num">3.</span><h2 class="section-title">Quantization Pipeline</h2></div>
+  <p class="section-desc">
+    The full TurboQuant<sub>MSE</sub> pipeline: rotate the input vector, snap each coordinate to its
+    nearest centroid, then rotate back to reconstruct.
+  </p>
+  <div class="ctrl-row">
+    <div class="ctrl-group">
+      <label>Bits</label>
+      <button class="btn" data-s3b="1">1</button>
+      <button class="btn active" data-s3b="2">2</button>
+      <button class="btn" data-s3b="3">3</button>
+      <button class="btn" data-s3b="4">4</button>
+    </div>
+    <div class="ctrl-group">
+      <label>Dim</label>
+      <input type="range" id="s3dim" min="8" max="32" step="4" value="16">
+      <span class="ctrl-val" id="s3dimV">16</span>
+    </div>
+    <button class="btn" id="s3new">New Vector</button>
+  </div>
+  <div class="panel">
+    <div class="pipeline" id="s3pipeline">
+      <div class="pipe-stage active"><div class="ps-label">Original x</div><canvas id="s3c0"></canvas></div>
+      <div class="pipe-arrow">&rarr;</div>
+      <div class="pipe-stage"><div class="ps-label">&Pi; &middot; x</div><canvas id="s3c1"></canvas></div>
+      <div class="pipe-arrow">&rarr;</div>
+      <div class="pipe-stage"><div class="ps-label">Quantized &ycirc;</div><canvas id="s3c2"></canvas></div>
+      <div class="pipe-arrow">&rarr;</div>
+      <div class="pipe-stage"><div class="ps-label">&Pi;&sup1; &middot; &ycirc;</div><canvas id="s3c3"></canvas></div>
+      <div class="pipe-arrow">&rarr;</div>
+      <div class="pipe-stage"><div class="ps-label">Error</div><canvas id="s3c4"></canvas></div>
+    </div>
+    <div class="metric-row" id="s3metrics"></div>
+    <div class="legend-row">
+      <div class="legend-item"><div class="legend-dot" style="background:var(--c-green)"></div>Original</div>
+      <div class="legend-item"><div class="legend-dot" style="background:var(--c-blue)"></div>Rotated</div>
+      <div class="legend-item"><div class="legend-dot" style="background:var(--c-purple)"></div>Quantized / Reconstructed</div>
+      <div class="legend-item"><div class="legend-dot" style="background:var(--c-red)"></div>Error</div>
+    </div>
+  </div>
+</section>
+
+<!-- ══════════════════════════════════════════════════ -->
+<!-- SECTION 4: The Bias Problem                        -->
+<!-- ══════════════════════════════════════════════════ -->
+<section class="tq-section" id="s4">
+  <div class="section-head"><span class="section-num">4.</span><h2 class="section-title">The Inner Product Bias Problem</h2></div>
+  <p class="section-desc">
+    MSE-optimal quantizers systematically underestimate inner products. At 1-bit the slope is only
+    2/&pi; &asymp; 0.64. For nearest-neighbor search, this bias is a dealbreaker.
+  </p>
+  <div class="ctrl-row">
+    <div class="ctrl-group">
+      <label>Bits</label>
+      <button class="btn active" data-s4b="1">1</button>
+      <button class="btn" data-s4b="2">2</button>
+      <button class="btn" data-s4b="3">3</button>
+    </div>
+    <div class="ctrl-group">
+      <label>Dim d</label>
+      <input type="range" id="s4dim" min="16" max="64" step="8" value="32">
+      <span class="ctrl-val" id="s4dimV">32</span>
+    </div>
+    <button class="btn" id="s4run">Generate 500 Pairs</button>
+  </div>
+  <div class="panel">
+    <div class="canvas-row" style="height:320px">
+      <div class="canvas-box">
+        <div class="clabel">MSE quantizer &mdash; biased</div>
+        <canvas id="s4left"></canvas>
+      </div>
+      <div class="canvas-box">
+        <div class="clabel">TurboQuant<sub>prod</sub> &mdash; unbiased</div>
+        <canvas id="s4right"></canvas>
+      </div>
+    </div>
+    <div class="metric-row" id="s4metrics"></div>
+  </div>
+  <div class="insight">
+    <strong>Key insight:</strong> The left scatter should cluster along y=x (green line) but instead
+    follows a shallower slope (red line). The right scatter uses the two-stage approach and restores
+    an unbiased estimator. This matters for attention scores, cosine similarity, and nearest neighbor search.
+  </div>
+</section>
+
+<!-- ══════════════════════════════════════════════════ -->
+<!-- SECTION 5: Two-Stage Solution                      -->
+<!-- ══════════════════════════════════════════════════ -->
+<section class="tq-section" id="s5">
+  <div class="section-head"><span class="section-num">5.</span><h2 class="section-title">Two-Stage Solution: TurboQuant<sub>prod</sub></h2></div>
+  <p class="section-desc">
+    First quantize with MSE at (b-1) bits, then apply a 1-bit QJL transform on the residual.
+    The result is unbiased for inner products with near-optimal distortion.
+  </p>
+  <div class="ctrl-row">
+    <div class="ctrl-group">
+      <label>Total bits</label>
+      <button class="btn" data-s5b="2">2</button>
+      <button class="btn active" data-s5b="3">3</button>
+      <button class="btn" data-s5b="4">4</button>
+    </div>
+    <button class="btn" id="s5new">New Vector</button>
+  </div>
+  <div class="panel">
+    <div class="pipeline" id="s5pipeline">
+      <div class="pipe-stage"><div class="ps-label">Input x</div><canvas id="s5c0"></canvas></div>
+      <div class="pipe-arrow">&rarr;</div>
+      <div class="pipe-stage"><div class="ps-label">MSE @ (b-1) bits</div><canvas id="s5c1"></canvas></div>
+      <div class="pipe-arrow">&rarr;</div>
+      <div class="pipe-stage"><div class="ps-label">Residual r</div><canvas id="s5c2"></canvas></div>
+      <div class="pipe-arrow">&rarr;</div>
+      <div class="pipe-stage"><div class="ps-label">QJL sign(S&middot;r)</div><canvas id="s5c3"></canvas></div>
+      <div class="pipe-arrow">&rarr;</div>
+      <div class="pipe-stage"><div class="ps-label">Combined x&#771;</div><canvas id="s5c4"></canvas></div>
+    </div>
+    <div class="metric-row" id="s5metrics"></div>
+    <div class="legend-row">
+      <div class="legend-item"><div class="legend-dot" style="background:var(--c-green)"></div>Original</div>
+      <div class="legend-item"><div class="legend-dot" style="background:var(--c-purple)"></div>MSE reconstruction</div>
+      <div class="legend-item"><div class="legend-dot" style="background:var(--c-amber)"></div>Residual</div>
+      <div class="legend-item"><div class="legend-dot" style="background:var(--c-blue)"></div>QJL correction</div>
+    </div>
+  </div>
+  <div class="insight">
+    <strong>Key insight:</strong> Stage 1 minimizes the residual&rsquo;s magnitude (low MSE &rArr; small &Vert;r&Vert;).
+    Stage 2 (QJL) provides an <em>unbiased</em> estimate of the residual&rsquo;s inner product contribution.
+    Small residual + unbiased correction = low-variance, unbiased inner product estimates.
+  </div>
+</section>
+
+<!-- ══════════════════════════════════════════════════ -->
+<!-- SECTION 6: Distortion Rate Chart                   -->
+<!-- ══════════════════════════════════════════════════ -->
+<section class="tq-section" id="s6">
+  <div class="section-head"><span class="section-num">6.</span><h2 class="section-title">Distortion Rate: Theory vs Practice</h2></div>
+  <p class="section-desc">
+    TurboQuant&rsquo;s MSE tracks close to the Shannon lower bound. The gap is at most 2.7&times; and
+    as low as 1.45&times; at 1-bit. Distortion drops exponentially with each added bit.
+  </p>
+  <div class="ctrl-row">
+    <div class="ctrl-group">
+      <label>Dim d</label>
+      <input type="range" id="s6dim" min="16" max="64" step="8" value="32">
+      <span class="ctrl-val" id="s6dimV">32</span>
+    </div>
+    <div class="ctrl-group">
+      <label>Trials</label>
+      <input type="range" id="s6trials" min="50" max="500" step="50" value="200">
+      <span class="ctrl-val" id="s6trialsV">200</span>
+    </div>
+    <button class="btn" id="s6run">Compute</button>
+  </div>
+  <div class="panel">
+    <div class="canvas-box" style="height:340px">
+      <div class="clabel">MSE distortion vs bit-width (log scale)</div>
+      <canvas id="s6canvas"></canvas>
+    </div>
+    <div class="legend-row">
+      <div class="legend-item"><div class="legend-dot" style="background:var(--c-green)"></div>Shannon lower bound 1/4<sup>b</sup></div>
+      <div class="legend-item"><div class="legend-dot" style="background:var(--c-blue)"></div>TurboQuant upper bound</div>
+      <div class="legend-item"><div class="legend-dot" style="background:var(--c-purple)"></div>Measured (live)</div>
+    </div>
+    <div class="metric-row" id="s6metrics"></div>
+  </div>
+</section>
+
+</div><!-- .page -->
+
+<script src="verivis-theme.js"></script>
+<script>
+// Redraw all canvases when theme changes
+window.onThemeChange = function() { redrawAll(); };
+
+// Helper to read current CSS custom property values for canvas drawing
+function C(name) {
+  return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+}
+
+// ═══════════════════════════════════════════════════
+// MATH UTILITIES
+// ═══════════════════════════════════════════════════
+
+function mulberry32(a) {
+  return function() {
+    a |= 0; a = a + 0x6D2B79F5 | 0;
+    let t = Math.imul(a ^ a >>> 15, 1 | a);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+
+let _globalRng = mulberry32(Date.now());
+
+function gaussianPair(rng) {
+  const u1 = rng() + 1e-12;
+  const u2 = rng();
+  return [
+    Math.sqrt(-2 * Math.log(u1)) * Math.cos(2 * Math.PI * u2),
+    Math.sqrt(-2 * Math.log(u1)) * Math.sin(2 * Math.PI * u2)
+  ];
+}
+
+function randomUnitVec(d, rng) {
+  rng = rng || _globalRng;
+  const v = [];
+  for (let i = 0; i < d; i += 2) {
+    const [a, b] = gaussianPair(rng);
+    v.push(a);
+    if (i + 1 < d) v.push(b);
+  }
+  const n = Math.sqrt(v.reduce((s, x) => s + x * x, 0)) || 1;
+  return v.map(x => x / n);
+}
+
+function spikeVec(d, idx) {
+  const v = new Array(d).fill(0);
+  v[idx || 0] = 1;
+  return v;
+}
+
+function randomOrthogonal(d, rng) {
+  rng = rng || _globalRng;
+  const cols = [];
+  for (let j = 0; j < d; j++) {
+    const col = [];
+    for (let i = 0; i < d; i += 2) {
+      const [a, b] = gaussianPair(rng);
+      col.push(a);
+      if (i + 1 < d) col.push(b);
+    }
+    cols.push(col.slice(0, d));
+  }
+  for (let j = 0; j < d; j++) {
+    for (let k = 0; k < j; k++) {
+      let dot = 0;
+      for (let i = 0; i < d; i++) dot += cols[j][i] * cols[k][i];
+      for (let i = 0; i < d; i++) cols[j][i] -= dot * cols[k][i];
+    }
+    let norm = 0;
+    for (let i = 0; i < d; i++) norm += cols[j][i] * cols[j][i];
+    norm = Math.sqrt(norm) || 1;
+    for (let i = 0; i < d; i++) cols[j][i] /= norm;
+  }
+  const M = [];
+  for (let i = 0; i < d; i++) {
+    M[i] = [];
+    for (let j = 0; j < d; j++) M[i][j] = cols[j][i];
+  }
+  return M;
+}
+
+function matVec(M, v) {
+  const d = v.length;
+  const r = new Array(d);
+  for (let i = 0; i < d; i++) {
+    let s = 0;
+    for (let j = 0; j < d; j++) s += M[i][j] * v[j];
+    r[i] = s;
+  }
+  return r;
+}
+
+function matTVec(M, v) {
+  const d = v.length;
+  const r = new Array(d);
+  for (let j = 0; j < d; j++) {
+    let s = 0;
+    for (let i = 0; i < d; i++) s += M[i][j] * v[i];
+    r[j] = s;
+  }
+  return r;
+}
+
+function dot(a, b) {
+  let s = 0;
+  for (let i = 0; i < a.length; i++) s += a[i] * b[i];
+  return s;
+}
+
+function vecSub(a, b) { return a.map((v, i) => v - b[i]); }
+function vecAdd(a, b) { return a.map((v, i) => v + b[i]); }
+function vecScale(v, s) { return v.map(x => x * s); }
+function vecNorm(v) { return Math.sqrt(v.reduce((s, x) => s + x * x, 0)); }
+
+// ═══════════════════════════════════════════════════
+// BETA DISTRIBUTION & LLOYD-MAX
+// ═══════════════════════════════════════════════════
+
+function logGamma(z) {
+  if (z < 0.5) return Math.log(Math.PI / Math.sin(Math.PI * z)) - logGamma(1 - z);
+  z -= 1;
+  const g = 7;
+  const c = [0.99999999999980993,676.5203681218851,-1259.1392167224028,771.32342877765313,
+    -176.61502916214059,12.507343278686905,-0.13857109526572012,9.9843695780195716e-6,1.5056327351493116e-7];
+  let x = c[0];
+  for (let i = 1; i < g + 2; i++) x += c[i] / (z + i);
+  const t = z + g + 0.5;
+  return 0.5 * Math.log(2 * Math.PI) + (z + 0.5) * Math.log(t) - t + Math.log(x);
+}
+
+function betaPDF(x, d) {
+  if (Math.abs(x) >= 1) return 0;
+  const exp = (d - 3) / 2;
+  const logNorm = logGamma(d / 2) - 0.5 * Math.log(Math.PI) - logGamma((d - 1) / 2);
+  return Math.exp(logNorm + exp * Math.log(1 - x * x));
+}
+
+const _lloydCache = {};
+
+function lloydMax(d, bits) {
+  const key = d + '_' + bits;
+  if (_lloydCache[key]) return _lloydCache[key];
+
+  const K = 1 << bits;
+  const N = 2000;
+
+  let centroids = [];
+  for (let i = 0; i < K; i++) centroids[i] = -1 + (2 * (i + 0.5)) / K;
+
+  for (let iter = 0; iter < 100; iter++) {
+    const bounds = [-1];
+    for (let i = 0; i < K - 1; i++) bounds.push((centroids[i] + centroids[i + 1]) / 2);
+    bounds.push(1);
+
+    const newCentroids = [];
+    for (let i = 0; i < K; i++) {
+      const lo = bounds[i], hi = bounds[i + 1];
+      let num = 0, den = 0;
+      const step = (hi - lo) / N;
+      if (step <= 0) { newCentroids.push(centroids[i]); continue; }
+      for (let j = 0; j <= N; j++) {
+        const x = lo + j * step;
+        const w = (j === 0 || j === N) ? 0.5 : 1;
+        const p = betaPDF(x, d) * w * step;
+        num += x * p;
+        den += p;
+      }
+      newCentroids.push(den > 0 ? num / den : (lo + hi) / 2);
+    }
+    centroids = newCentroids;
+  }
+
+  const bounds = [-1];
+  for (let i = 0; i < K - 1; i++) bounds.push((centroids[i] + centroids[i + 1]) / 2);
+  bounds.push(1);
+
+  let mse = 0;
+  for (let i = 0; i < K; i++) {
+    const lo = bounds[i], hi = bounds[i + 1];
+    const step = (hi - lo) / N;
+    if (step <= 0) continue;
+    for (let j = 0; j <= N; j++) {
+      const x = lo + j * step;
+      const w = (j === 0 || j === N) ? 0.5 : 1;
+      mse += (x - centroids[i]) ** 2 * betaPDF(x, d) * w * step;
+    }
+  }
+
+  const result = { centroids, bounds, mse, K };
+  _lloydCache[key] = result;
+  return result;
+}
+
+function quantizeScalar(val, lm) {
+  let bestIdx = 0, bestDist = Infinity;
+  for (let i = 0; i < lm.K; i++) {
+    const dist = Math.abs(val - lm.centroids[i]);
+    if (dist < bestDist) { bestDist = dist; bestIdx = i; }
+  }
+  return { idx: bestIdx, val: lm.centroids[bestIdx] };
+}
+
+function turboQuantMSE(x, Pi, lm) {
+  const d = x.length;
+  const y = matVec(Pi, x);
+  const yhat = y.map(v => quantizeScalar(v, lm).val);
+  const xtilde = matTVec(Pi, yhat);
+  return { y, yhat, xtilde };
+}
+
+function qjlQuantize(r, S) {
+  const d = r.length;
+  const Sr = matVec(S, r);
+  const signs = Sr.map(v => v >= 0 ? 1 : -1);
+  const gamma = vecNorm(r);
+  const scale = Math.sqrt(Math.PI / 2) / d * gamma;
+  const recon = matTVec(S, signs).map(v => v * scale);
+  return { signs, gamma, recon };
+}
+
+function turboQuantProd(x, Pi, S, bitsMSE) {
+  const d = x.length;
+  const lm = lloydMax(d, bitsMSE);
+  const { y, yhat, xtilde: xmse } = turboQuantMSE(x, Pi, lm);
+  const residual = vecSub(x, xmse);
+  const { signs, gamma, recon: xqjl } = qjlQuantize(residual, S);
+  const xtilde = vecAdd(xmse, xqjl);
+  return { xmse, residual, signs, gamma, xqjl, xtilde };
+}
+
+// ═══════════════════════════════════════════════════
+// CANVAS HELPERS
+// ═══════════════════════════════════════════════════
+
+function setupCanvas(canvas) {
+  const dpr = window.devicePixelRatio || 1;
+  const rect = canvas.getBoundingClientRect();
+  canvas.width = rect.width * dpr;
+  canvas.height = rect.height * dpr;
+  const ctx = canvas.getContext('2d');
+  ctx.scale(dpr, dpr);
+  return { ctx, w: rect.width, h: rect.height };
+}
+
+function drawBarChart(canvas, values, color, ghostValues, ghostColor) {
+  const { ctx, w, h } = setupCanvas(canvas);
+  ctx.clearRect(0, 0, w, h);
+  const d = values.length;
+  const maxAbs = Math.max(0.01, ...values.map(Math.abs), ...(ghostValues || []).map(Math.abs));
+  const barW = Math.max(2, (w - 10) / d - 1);
+  const midY = h / 2;
+  const ampY = (h / 2) * 0.85;
+
+  // Zero line
+  ctx.strokeStyle = C('--canvas-line');
+  ctx.lineWidth = 1;
+  ctx.setLineDash([3, 3]);
+  ctx.beginPath(); ctx.moveTo(0, midY); ctx.lineTo(w, midY); ctx.stroke();
+  ctx.setLineDash([]);
+
+  // Ghost bars
+  if (ghostValues) {
+    ctx.fillStyle = ghostColor + '30';
+    for (let i = 0; i < ghostValues.length; i++) {
+      const x = 5 + i * ((w - 10) / d);
+      const bh = (ghostValues[i] / maxAbs) * ampY;
+      ctx.fillRect(x, midY - Math.max(0, bh), barW, Math.abs(bh));
+    }
+  }
+
+  // Main bars
+  for (let i = 0; i < d; i++) {
+    const x = 5 + i * ((w - 10) / d);
+    const bh = (values[i] / maxAbs) * ampY;
+    ctx.fillStyle = color;
+    ctx.fillRect(x, midY - Math.max(0, bh), barW, Math.abs(bh));
+  }
+}
+
+function drawScatter(canvas, points, idealSlope, fitSlope) {
+  const { ctx, w, h } = setupCanvas(canvas);
+  ctx.clearRect(0, 0, w, h);
+  const pad = { l: 40, r: 16, t: 16, b: 32 };
+  const pw = w - pad.l - pad.r;
+  const ph = h - pad.t - pad.b;
+
+  let mn = -0.5, mx = 0.5;
+  for (const [x, y] of points) {
+    mn = Math.min(mn, x, y);
+    mx = Math.max(mx, x, y);
+  }
+  const range = mx - mn || 1;
+  mn -= range * 0.05; mx += range * 0.05;
+
+  const toX = v => pad.l + ((v - mn) / (mx - mn)) * pw;
+  const toY = v => pad.t + ph - ((v - mn) / (mx - mn)) * ph;
+
+  // Axes
+  ctx.strokeStyle = C('--canvas-line');
+  ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(pad.l, pad.t); ctx.lineTo(pad.l, pad.t + ph); ctx.lineTo(pad.l + pw, pad.t + ph); ctx.stroke();
+
+  // Ideal line y=x
+  ctx.strokeStyle = C('--c-green') + '60';
+  ctx.lineWidth = 1.5;
+  ctx.setLineDash([6, 4]);
+  ctx.beginPath(); ctx.moveTo(toX(mn), toY(mn * idealSlope)); ctx.lineTo(toX(mx), toY(mx * idealSlope)); ctx.stroke();
+  ctx.setLineDash([]);
+
+  // Fit line
+  ctx.strokeStyle = C('--c-red') + '90';
+  ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(toX(mn), toY(mn * fitSlope)); ctx.lineTo(toX(mx), toY(mx * fitSlope)); ctx.stroke();
+
+  // Points
+  for (const [x, y] of points) {
+    ctx.beginPath();
+    ctx.arc(toX(x), toY(y), 2, 0, Math.PI * 2);
+    ctx.fillStyle = C('--c-purple') + '50';
+    ctx.fill();
+  }
+
+  // Axis labels
+  ctx.font = '9px JetBrains Mono';
+  ctx.fillStyle = C('--canvas-text');
+  ctx.textAlign = 'center';
+  ctx.fillText('true <y,x>', pad.l + pw / 2, h - 6);
+  ctx.save();
+  ctx.translate(10, pad.t + ph / 2);
+  ctx.rotate(-Math.PI / 2);
+  ctx.fillText('estimated', 0, 0);
+  ctx.restore();
+
+  // Slope annotation
+  ctx.font = '11px JetBrains Mono';
+  ctx.fillStyle = fitSlope > 0.95 && fitSlope < 1.05 ? C('--c-green') : C('--c-red');
+  ctx.textAlign = 'right';
+  ctx.fillText('slope = ' + fitSlope.toFixed(3), w - pad.r - 4, pad.t + 16);
+}
+
+// ═══════════════════════════════════════════════════
+// SECTION 1: Rotation Trick
+// ═══════════════════════════════════════════════════
+const s1 = {
+  d: 32, vec: null, rotVec: null, Pi: null, histBins: null
+};
+
+function s1init() {
+  s1.d = +document.getElementById('s1dim').value;
+  s1.vec = randomUnitVec(s1.d);
+  s1.rotVec = null;
+  s1.Pi = randomOrthogonal(s1.d);
+  s1.histBins = new Array(50).fill(0);
+  s1.histCount = 0;
+  s1draw();
+}
+
+function s1draw() {
+  const bars = document.getElementById('s1bars');
+  const vals = s1.rotVec || s1.vec;
+  const ghost = s1.rotVec ? s1.vec : null;
+  drawBarChart(bars, vals, s1.rotVec ? C('--c-blue') : C('--c-green'), ghost, C('--c-green'));
+
+  // Histogram
+  const { ctx, w, h } = setupCanvas(document.getElementById('s1hist'));
+  ctx.clearRect(0, 0, w, h);
+  const pad = { l: 4, r: 4, t: 10, b: 20 };
+  const pw = w - pad.l - pad.r;
+  const ph = h - pad.t - pad.b;
+  const nBins = s1.histBins.length;
+  const scale = 3 / Math.sqrt(s1.d);
+  const binW = (2 * scale) / nBins;
+
+  // Draw PDF curve
+  const pdfPts = [];
+  let maxPdf = 0;
+  for (let i = 0; i <= 200; i++) {
+    const x = -scale + (2 * scale * i) / 200;
+    const p = betaPDF(x, s1.d);
+    maxPdf = Math.max(maxPdf, p);
+    pdfPts.push({ x, p });
+  }
+
+  const maxBin = Math.max(1, ...s1.histBins);
+  if (s1.histCount > 0) {
+    const density = s1.histBins.map(c => c / (s1.histCount * binW));
+    const maxDensity = Math.max(0.01, ...density);
+    const dispMax = Math.max(maxDensity, maxPdf);
+
+    for (let i = 0; i < nBins; i++) {
+      const x0 = pad.l + (i / nBins) * pw;
+      const bw = pw / nBins;
+      const bh = (density[i] / dispMax) * ph;
+      ctx.fillStyle = C('--c-blue') + '25';
+      ctx.fillRect(x0, pad.t + ph - bh, bw - 1, bh);
+      ctx.strokeStyle = C('--c-blue') + '50';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(x0, pad.t + ph - bh, bw - 1, bh);
+    }
+
+    ctx.beginPath();
+    ctx.strokeStyle = C('--c-amber');
+    ctx.lineWidth = 2;
+    for (let i = 0; i < pdfPts.length; i++) {
+      const px = pad.l + ((pdfPts[i].x + scale) / (2 * scale)) * pw;
+      const py = pad.t + ph - (pdfPts[i].p / dispMax) * ph;
+      i === 0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py);
+    }
+    ctx.stroke();
+  } else {
+    ctx.beginPath();
+    ctx.strokeStyle = C('--c-amber');
+    ctx.lineWidth = 2;
+    for (let i = 0; i < pdfPts.length; i++) {
+      const px = pad.l + ((pdfPts[i].x + scale) / (2 * scale)) * pw;
+      const py = pad.t + ph - (pdfPts[i].p / maxPdf) * ph;
+      i === 0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py);
+    }
+    ctx.stroke();
+  }
+
+  // Axis
+  ctx.strokeStyle = C('--canvas-line');
+  ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(pad.l, pad.t + ph); ctx.lineTo(pad.l + pw, pad.t + ph); ctx.stroke();
+  ctx.font = '9px JetBrains Mono';
+  ctx.fillStyle = C('--canvas-text');
+  ctx.textAlign = 'center';
+  ctx.fillText((-scale).toFixed(2), pad.l, h - 4);
+  ctx.fillText('0', pad.l + pw / 2, h - 4);
+  ctx.fillText(scale.toFixed(2), pad.l + pw, h - 4);
+
+  // Metrics
+  const m = document.getElementById('s1metrics');
+  m.innerHTML = `<div class="metric">Rotations: <span class="b">${s1.histCount}</span></div>
+    <div class="metric">Samples: <span class="b">${s1.histCount * s1.d}</span></div>
+    <div class="metric">Dim: <span class="b">${s1.d}</span></div>`;
+}
+
+document.getElementById('s1dim').addEventListener('input', e => {
+  document.getElementById('s1dimV').textContent = e.target.value;
+  s1init();
+});
+document.getElementById('s1new').addEventListener('click', () => {
+  s1.vec = randomUnitVec(s1.d);
+  s1.rotVec = null;
+  s1.histBins = new Array(50).fill(0); s1.histCount = 0;
+  s1draw();
+});
+document.getElementById('s1spike').addEventListener('click', () => {
+  s1.vec = spikeVec(s1.d, 0);
+  s1.rotVec = null;
+  s1.histBins = new Array(50).fill(0); s1.histCount = 0;
+  s1draw();
+});
+document.getElementById('s1rotate').addEventListener('click', () => {
+  s1.Pi = randomOrthogonal(s1.d);
+  s1.rotVec = matVec(s1.Pi, s1.vec);
+  const scale = 3 / Math.sqrt(s1.d);
+  const nBins = s1.histBins.length;
+  for (let i = 0; i < s1.d; i++) {
+    const bin = Math.floor(((s1.rotVec[i] + scale) / (2 * scale)) * nBins);
+    if (bin >= 0 && bin < nBins) s1.histBins[bin]++;
+  }
+  s1.histCount++;
+  s1draw();
+});
+document.getElementById('s1clear').addEventListener('click', () => {
+  s1.histBins = new Array(50).fill(0); s1.histCount = 0; s1draw();
+});
+
+// ═══════════════════════════════════════════════════
+// SECTION 2: Lloyd-Max Visualization
+// ═══════════════════════════════════════════════════
+let s2bits = 1, s2dim = 64;
+
+function s2draw() {
+  const lm = lloydMax(s2dim, s2bits);
+  const { ctx, w, h } = setupCanvas(document.getElementById('s2canvas'));
+  ctx.clearRect(0, 0, w, h);
+  const pad = { l: 30, r: 20, t: 16, b: 28 };
+  const pw = w - pad.l - pad.r;
+  const ph = h - pad.t - pad.b;
+
+  const N = 400;
+  const pdfPts = [];
+  let maxP = 0;
+  for (let i = 0; i <= N; i++) {
+    const x = -1 + (2 * i) / N;
+    const p = betaPDF(x, s2dim);
+    maxP = Math.max(maxP, p);
+    pdfPts.push({ x, p });
+  }
+
+  const toX = v => pad.l + ((v + 1) / 2) * pw;
+  const toY = p => pad.t + ph - (p / maxP) * ph;
+
+  // Fill bins
+  const binColors = [C('--c-green') + '18', C('--c-blue') + '18', C('--c-purple') + '18', C('--c-amber') + '18', C('--c-red') + '18'];
+  for (let i = 0; i < lm.K; i++) {
+    const x0 = toX(lm.bounds[i]);
+    const x1 = toX(lm.bounds[i + 1]);
+    ctx.fillStyle = binColors[i % binColors.length];
+    ctx.fillRect(x0, pad.t, x1 - x0, ph);
+  }
+
+  // Bin boundaries
+  ctx.strokeStyle = C('--canvas-line');
+  ctx.lineWidth = 1;
+  ctx.setLineDash([4, 4]);
+  for (let i = 1; i < lm.bounds.length - 1; i++) {
+    const x = toX(lm.bounds[i]);
+    ctx.beginPath(); ctx.moveTo(x, pad.t); ctx.lineTo(x, pad.t + ph); ctx.stroke();
+  }
+  ctx.setLineDash([]);
+
+  // PDF curve
+  ctx.beginPath();
+  ctx.strokeStyle = C('--c-blue');
+  ctx.lineWidth = 2;
+  for (const pt of pdfPts) {
+    const px = toX(pt.x), py = toY(pt.p);
+    pdfPts.indexOf(pt) === 0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py);
+  }
+  ctx.stroke();
+
+  // Fill under PDF
+  ctx.lineTo(toX(1), pad.t + ph);
+  ctx.lineTo(toX(-1), pad.t + ph);
+  ctx.closePath();
+  ctx.fillStyle = C('--c-blue') + '08';
+  ctx.fill();
+
+  // Centroids
+  for (let i = 0; i < lm.K; i++) {
+    const cx = toX(lm.centroids[i]);
+    const p = betaPDF(lm.centroids[i], s2dim);
+    const cy = toY(p);
+    ctx.strokeStyle = C('--c-purple') + '40';
+    ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(cx, pad.t + ph); ctx.lineTo(cx, cy); ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(cx, cy, 5, 0, Math.PI * 2);
+    ctx.fillStyle = C('--c-purple');
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(cx, pad.t + ph, 4, 0, Math.PI * 2);
+    ctx.fillStyle = C('--c-purple');
+    ctx.fill();
+    if (lm.K <= 16) {
+      ctx.font = '9px JetBrains Mono';
+      ctx.fillStyle = C('--canvas-text');
+      ctx.textAlign = 'center';
+      ctx.fillText(lm.centroids[i].toFixed(3), cx, pad.t + ph + 14);
+    }
+  }
+
+  // Axes
+  ctx.strokeStyle = C('--canvas-line');
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(pad.l, pad.t); ctx.lineTo(pad.l, pad.t + ph); ctx.lineTo(pad.l + pw, pad.t + ph);
+  ctx.stroke();
+
+  ctx.font = '9px JetBrains Mono';
+  ctx.fillStyle = C('--canvas-text');
+  ctx.textAlign = 'center';
+  ctx.fillText('-1', pad.l, h - 6);
+  ctx.fillText('0', pad.l + pw / 2, h - 6);
+  ctx.fillText('1', pad.l + pw, h - 6);
+
+  const totalMSE = s2dim * lm.mse;
+  document.getElementById('s2metrics').innerHTML =
+    `<div class="metric">Centroids: <span class="p">${lm.K}</span></div>
+     <div class="metric">Per-coord MSE: <span class="p">${lm.mse.toFixed(6)}</span></div>
+     <div class="metric">Total MSE (d&times;cost): <span class="p">${totalMSE.toFixed(4)}</span></div>
+     <div class="metric">Shannon LB: <span class="g">${(1 / Math.pow(4, s2bits)).toFixed(4)}</span></div>
+     <div class="metric">Gap: <span class="a">${(totalMSE / (1 / Math.pow(4, s2bits))).toFixed(2)}&times;</span></div>`;
+}
+
+document.querySelectorAll('[data-s2b]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('[data-s2b]').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    s2bits = +btn.dataset.s2b;
+    s2draw();
+  });
+});
+document.getElementById('s2dim').addEventListener('input', e => {
+  s2dim = +e.target.value;
+  document.getElementById('s2dimV').textContent = s2dim;
+  s2draw();
+});
+
+// ═══════════════════════════════════════════════════
+// SECTION 3: Full Pipeline
+// ═══════════════════════════════════════════════════
+let s3bits = 2, s3dim = 16, s3vec = null, s3Pi = null;
+
+function s3init() {
+  s3dim = +document.getElementById('s3dim').value;
+  s3vec = randomUnitVec(s3dim);
+  s3Pi = randomOrthogonal(s3dim);
+  s3draw();
+}
+
+function s3draw() {
+  const lm = lloydMax(s3dim, s3bits);
+  const { y, yhat, xtilde } = turboQuantMSE(s3vec, s3Pi, lm);
+  const error = vecSub(s3vec, xtilde);
+  const mse = error.reduce((s, e) => s + e * e, 0);
+
+  drawBarChart(document.getElementById('s3c0'), s3vec, C('--c-green'));
+  drawBarChart(document.getElementById('s3c1'), y, C('--c-blue'));
+  drawBarChart(document.getElementById('s3c2'), yhat, C('--c-purple'), y, C('--c-blue'));
+  drawBarChart(document.getElementById('s3c3'), xtilde, C('--c-purple'), s3vec, C('--c-green'));
+  drawBarChart(document.getElementById('s3c4'), error, C('--c-red'));
+
+  const cos = dot(s3vec, xtilde) / (vecNorm(s3vec) * vecNorm(xtilde) || 1);
+  document.getElementById('s3metrics').innerHTML =
+    `<div class="metric">MSE: <span class="r">${mse.toFixed(4)}</span></div>
+     <div class="metric">Cosine sim: <span class="p">${cos.toFixed(6)}</span></div>
+     <div class="metric">Bits: <span class="b">${s3bits} &times; ${s3dim} = ${s3bits * s3dim}</span></div>`;
+}
+
+document.querySelectorAll('[data-s3b]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('[data-s3b]').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    s3bits = +btn.dataset.s3b;
+    s3draw();
+  });
+});
+document.getElementById('s3dim').addEventListener('input', e => {
+  document.getElementById('s3dimV').textContent = e.target.value;
+  s3init();
+});
+document.getElementById('s3new').addEventListener('click', s3init);
+
+// ═══════════════════════════════════════════════════
+// SECTION 4: Bias Problem
+// ═══════════════════════════════════════════════════
+let s4bits = 1, s4dim = 32;
+
+function s4draw() {
+  const d = s4dim;
+  const b = s4bits;
+  const x = randomUnitVec(d);
+  const Pi = randomOrthogonal(d);
+  const S = randomOrthogonal(d);
+  const lm = lloydMax(d, b);
+  const lmProd = lloydMax(d, Math.max(1, b - 1));
+
+  const { xtilde: xMSE } = turboQuantMSE(x, Pi, lm);
+  const { xtilde: xProd } = turboQuantProd(x, Pi, S, Math.max(1, b - 1));
+
+  const msePts = [];
+  const prodPts = [];
+  const nPairs = 500;
+
+  for (let i = 0; i < nPairs; i++) {
+    const y = randomUnitVec(d);
+    const trueIP = dot(y, x);
+    const mseIP = dot(y, xMSE);
+    const prodIP = dot(y, xProd);
+    msePts.push([trueIP, mseIP]);
+    prodPts.push([trueIP, prodIP]);
+  }
+
+  let mseNum = 0, mseDen = 0, prodNum = 0, prodDen = 0;
+  for (const [x, y] of msePts) { mseNum += x * y; mseDen += x * x; }
+  for (const [x, y] of prodPts) { prodNum += x * y; prodDen += x * x; }
+  const mseSlope = mseDen > 0 ? mseNum / mseDen : 1;
+  const prodSlope = prodDen > 0 ? prodNum / prodDen : 1;
+
+  drawScatter(document.getElementById('s4left'), msePts, 1.0, mseSlope);
+  drawScatter(document.getElementById('s4right'), prodPts, 1.0, prodSlope);
+
+  document.getElementById('s4metrics').innerHTML =
+    `<div class="metric">MSE quantizer slope: <span class="r">${mseSlope.toFixed(3)}</span> (ideal=1.0)</div>
+     <div class="metric">TurboQuant<sub>prod</sub> slope: <span class="g">${prodSlope.toFixed(3)}</span></div>
+     <div class="metric">At 1-bit, theory predicts MSE slope &asymp; <span class="a">${(2 / Math.PI).toFixed(3)}</span></div>`;
+}
+
+document.querySelectorAll('[data-s4b]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('[data-s4b]').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    s4bits = +btn.dataset.s4b;
+    s4draw();
+  });
+});
+document.getElementById('s4dim').addEventListener('input', e => {
+  s4dim = +e.target.value;
+  document.getElementById('s4dimV').textContent = s4dim;
+});
+document.getElementById('s4run').addEventListener('click', s4draw);
+
+// ═══════════════════════════════════════════════════
+// SECTION 5: Two-Stage Solution
+// ═══════════════════════════════════════════════════
+let s5bits = 3, s5vec = null, s5Pi = null, s5S = null;
+const S5_DIM = 16;
+
+function s5init() {
+  s5vec = randomUnitVec(S5_DIM);
+  s5Pi = randomOrthogonal(S5_DIM);
+  s5S = randomOrthogonal(S5_DIM);
+  s5draw();
+}
+
+function s5draw() {
+  const mseBits = Math.max(1, s5bits - 1);
+  const { xmse, residual, signs, gamma, xqjl, xtilde } = turboQuantProd(s5vec, s5Pi, s5S, mseBits);
+
+  drawBarChart(document.getElementById('s5c0'), s5vec, C('--c-green'));
+  drawBarChart(document.getElementById('s5c1'), xmse, C('--c-purple'), s5vec, C('--c-green'));
+  drawBarChart(document.getElementById('s5c2'), residual, C('--c-amber'));
+  drawBarChart(document.getElementById('s5c3'), xqjl, C('--c-blue'));
+  drawBarChart(document.getElementById('s5c4'), xtilde, C('--c-purple'), s5vec, C('--c-green'));
+
+  const mse = vecSub(s5vec, xtilde).reduce((s, e) => s + e * e, 0);
+  const mseMSEonly = vecSub(s5vec, xmse).reduce((s, e) => s + e * e, 0);
+  const cos = dot(s5vec, xtilde) / (vecNorm(s5vec) * vecNorm(xtilde) || 1);
+
+  document.getElementById('s5metrics').innerHTML =
+    `<div class="metric">Stage 1 MSE (${mseBits}-bit): <span class="p">${mseMSEonly.toFixed(4)}</span></div>
+     <div class="metric">&Vert;residual&Vert;: <span class="a">${gamma.toFixed(4)}</span></div>
+     <div class="metric">Combined MSE (${s5bits}-bit): <span class="b">${mse.toFixed(4)}</span></div>
+     <div class="metric">Cosine sim: <span class="g">${cos.toFixed(4)}</span></div>
+     <div class="metric">Total bits: <span class="b">${mseBits}&times;${S5_DIM} + 1&times;${S5_DIM} = ${s5bits * S5_DIM}</span></div>`;
+}
+
+document.querySelectorAll('[data-s5b]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('[data-s5b]').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    s5bits = +btn.dataset.s5b;
+    s5draw();
+  });
+});
+document.getElementById('s5new').addEventListener('click', s5init);
+
+// ═══════════════════════════════════════════════════
+// SECTION 6: Distortion Rate Chart
+// ═══════════════════════════════════════════════════
+let s6dim = 32, s6trials = 200;
+
+function s6draw() {
+  const { ctx, w, h } = setupCanvas(document.getElementById('s6canvas'));
+  ctx.clearRect(0, 0, w, h);
+  const pad = { l: 56, r: 24, t: 20, b: 36 };
+  const pw = w - pad.l - pad.r;
+  const ph = h - pad.t - pad.b;
+
+  const bitRange = [1, 2, 3, 4, 5, 6];
+  const logMin = -4.5;
+  const logMax = 0;
+
+  const toX = b => pad.l + ((b - 0.5) / 6.5) * pw;
+  const toY = v => {
+    const lv = Math.log10(Math.max(1e-5, v));
+    return pad.t + ph - ((lv - logMin) / (logMax - logMin)) * ph;
+  };
+
+  // Grid
+  ctx.strokeStyle = C('--canvas-line');
+  ctx.lineWidth = 1;
+  for (let lv = logMin; lv <= logMax; lv += 0.5) {
+    const y = toY(Math.pow(10, lv));
+    ctx.beginPath(); ctx.moveTo(pad.l, y); ctx.lineTo(pad.l + pw, y); ctx.stroke();
+  }
+  for (const b of bitRange) {
+    const x = toX(b);
+    ctx.beginPath(); ctx.moveTo(x, pad.t); ctx.lineTo(x, pad.t + ph); ctx.stroke();
+  }
+
+  // Axes
+  ctx.strokeStyle = C('--canvas-line');
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(pad.l, pad.t); ctx.lineTo(pad.l, pad.t + ph); ctx.lineTo(pad.l + pw, pad.t + ph);
+  ctx.stroke();
+
+  // Y-axis labels
+  ctx.font = '9px JetBrains Mono';
+  ctx.fillStyle = C('--canvas-text');
+  ctx.textAlign = 'right';
+  for (let lv = logMin; lv <= logMax; lv += 1) {
+    ctx.fillText(Math.pow(10, lv).toFixed(lv < -2 ? 4 : lv < 0 ? 2 : 0), pad.l - 6, toY(Math.pow(10, lv)) + 3);
+  }
+
+  // X-axis labels
+  ctx.textAlign = 'center';
+  for (const b of bitRange) {
+    ctx.fillText(b + '-bit', toX(b), pad.t + ph + 18);
+  }
+
+  // Shannon lower bound
+  ctx.beginPath();
+  ctx.strokeStyle = C('--c-green');
+  ctx.lineWidth = 2;
+  ctx.setLineDash([8, 4]);
+  for (const b of bitRange) {
+    const v = 1 / Math.pow(4, b);
+    const x = toX(b), y = toY(v);
+    b === 1 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+  }
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  // TurboQuant upper bound
+  const tqConst = 3 * Math.sqrt(Math.PI) / 2;
+  const tqExact = { 1: 0.36, 2: 0.117, 3: 0.03, 4: 0.009 };
+
+  ctx.beginPath();
+  ctx.strokeStyle = C('--c-blue');
+  ctx.lineWidth = 2;
+  for (const b of bitRange) {
+    const v = tqExact[b] || tqConst / Math.pow(4, b);
+    const x = toX(b), y = toY(v);
+    b === 1 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+  }
+  ctx.stroke();
+
+  // Shaded region
+  ctx.beginPath();
+  for (const b of bitRange) {
+    const v = tqExact[b] || tqConst / Math.pow(4, b);
+    b === 1 ? ctx.moveTo(toX(b), toY(v)) : ctx.lineTo(toX(b), toY(v));
+  }
+  for (let i = bitRange.length - 1; i >= 0; i--) {
+    ctx.lineTo(toX(bitRange[i]), toY(1 / Math.pow(4, bitRange[i])));
+  }
+  ctx.closePath();
+  ctx.fillStyle = C('--c-blue') + '10';
+  ctx.fill();
+
+  // Live computed values
+  const d = s6dim;
+  const measured = [];
+  for (const b of bitRange) {
+    const lm = lloydMax(d, b);
+    let totalMSE = 0;
+    for (let t = 0; t < s6trials; t++) {
+      const x = randomUnitVec(d);
+      const Pi = randomOrthogonal(d);
+      const { xtilde } = turboQuantMSE(x, Pi, lm);
+      totalMSE += vecSub(x, xtilde).reduce((s, e) => s + e * e, 0);
+    }
+    measured.push(totalMSE / s6trials);
+  }
+
+  // Plot measured dots
+  for (let i = 0; i < bitRange.length; i++) {
+    const x = toX(bitRange[i]);
+    const y = toY(measured[i]);
+    ctx.beginPath();
+    ctx.arc(x, y, 6, 0, Math.PI * 2);
+    ctx.fillStyle = C('--c-purple');
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(x, y, 6, 0, Math.PI * 2);
+    ctx.strokeStyle = C('--c-purple') + '80';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    ctx.font = '9px JetBrains Mono';
+    ctx.fillStyle = C('--c-purple');
+    ctx.textAlign = 'left';
+    ctx.fillText(measured[i].toFixed(3), x + 10, y + 3);
+  }
+
+  // Gap annotations
+  ctx.font = '10px JetBrains Mono';
+  ctx.fillStyle = C('--c-amber');
+  ctx.textAlign = 'center';
+  for (let i = 0; i < Math.min(4, bitRange.length); i++) {
+    const b = bitRange[i];
+    const lb = 1 / Math.pow(4, b);
+    const ub = tqExact[b] || tqConst / Math.pow(4, b);
+    const gap = (measured[i] / lb).toFixed(1);
+    const x = toX(b);
+    const y = (toY(lb) + toY(ub)) / 2;
+    ctx.fillText(gap + 'x', x, y);
+  }
+
+  document.getElementById('s6metrics').innerHTML =
+    `<div class="metric">Dimension: <span class="b">${d}</span></div>
+     <div class="metric">Trials per bit-width: <span class="b">${s6trials}</span></div>
+     <div class="metric">Worst gap to Shannon LB: <span class="a">&le; 2.7&times;</span></div>`;
+}
+
+document.getElementById('s6dim').addEventListener('input', e => {
+  s6dim = +e.target.value;
+  document.getElementById('s6dimV').textContent = s6dim;
+});
+document.getElementById('s6trials').addEventListener('input', e => {
+  s6trials = +e.target.value;
+  document.getElementById('s6trialsV').textContent = s6trials;
+});
+document.getElementById('s6run').addEventListener('click', () => { s6draw(); });
+
+// ═══════════════════════════════════════════════════
+// REDRAW ALL & INIT
+// ═══════════════════════════════════════════════════
+function redrawAll() {
+  s1draw();
+  s2draw();
+  s3draw();
+  s5draw();
+}
+
+function init() {
+  s1init();
+  s2draw();
+  s3init();
+  s5init();
+  s6draw();
+}
+
+window.addEventListener('resize', redrawAll);
+init();
+</script>
+</body>
+</html>

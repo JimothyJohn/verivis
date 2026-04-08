@@ -1,0 +1,1231 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Signal Quantization</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;600&family=Syne:wght@700;800&display=swap');
+
+  :root {
+    --bg: #0a0a0f;
+    --bg-panel: #0e0e16;
+    --bg-panel-hover: #12121c;
+    --border: #1a1a2e;
+    --text: #c8c8d4;
+    --text-dim: #5a5a72;
+    --text-bright: #eeeef4;
+    --accent-32: #4af5c6;
+    --accent-16: #47b8f5;
+    --accent-8: #a78bfa;
+    --accent-4: #f59e0b;
+    --accent-2: #f43f5e;
+    --grid: rgba(255,255,255,0.025);
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'JetBrains Mono', monospace;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  .grain {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 100;
+    opacity: 0.035;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+
+  header {
+    padding: 48px 48px 0;
+    max-width: 1400px;
+    margin: 0 auto;
+  }
+
+  header h1 {
+    font-family: 'Syne', sans-serif;
+    font-weight: 800;
+    font-size: 42px;
+    letter-spacing: -1.5px;
+    color: var(--text-bright);
+    line-height: 1;
+  }
+
+  header h1 span {
+    background: linear-gradient(135deg, var(--accent-32), var(--accent-16), var(--accent-8));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+
+  header .subtitle {
+    margin-top: 10px;
+    font-size: 13px;
+    font-weight: 300;
+    color: var(--text-dim);
+    letter-spacing: 0.5px;
+  }
+
+  /* ── Toggle bar ── */
+  .mode-bar {
+    max-width: 1400px;
+    margin: 24px auto 0;
+    padding: 0 48px;
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  .mode-bar .section-label {
+    font-size: 10px;
+    font-weight: 500;
+    text-transform: uppercase;
+    letter-spacing: 1.8px;
+    color: var(--text-dim);
+    align-self: center;
+    margin-right: 6px;
+  }
+
+  .toggle-btn {
+    background: var(--bg-panel);
+    border: 1px solid var(--border);
+    color: var(--text-dim);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12px;
+    font-weight: 400;
+    padding: 7px 16px;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    letter-spacing: 0.3px;
+  }
+
+  .toggle-btn:hover {
+    border-color: #333;
+    color: var(--text);
+  }
+
+  .toggle-btn.active {
+    background: #1a1a2e;
+    border-color: #3a3a5e;
+    color: var(--text-bright);
+  }
+
+  .separator {
+    width: 1px;
+    background: var(--border);
+    margin: 0 10px;
+    align-self: stretch;
+  }
+
+  /* ── Controls ── */
+  .controls {
+    max-width: 1400px;
+    margin: 20px auto 0;
+    padding: 0 48px;
+    display: flex;
+    gap: 36px;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+
+  .control-group {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .control-group label {
+    font-size: 11px;
+    font-weight: 500;
+    text-transform: uppercase;
+    letter-spacing: 1.5px;
+    color: var(--text-dim);
+    white-space: nowrap;
+  }
+
+  .control-group input[type="range"] {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 150px;
+    height: 3px;
+    background: var(--border);
+    border-radius: 2px;
+    outline: none;
+    cursor: pointer;
+  }
+
+  .control-group input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: var(--text-bright);
+    border: 2px solid var(--bg);
+    box-shadow: 0 0 0 1px rgba(255,255,255,0.2);
+    cursor: pointer;
+    transition: transform 0.15s ease;
+  }
+
+  .control-group input[type="range"]::-webkit-slider-thumb:hover {
+    transform: scale(1.2);
+  }
+
+  .control-value {
+    font-size: 12px;
+    font-weight: 400;
+    color: var(--text-bright);
+    min-width: 44px;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .controls.hidden { display: none; }
+
+  /* ── Panels ── */
+  .panels {
+    max-width: 1400px;
+    margin: 24px auto 48px;
+    padding: 0 48px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .panel {
+    background: var(--bg-panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 16px 24px 12px;
+    display: grid;
+    grid-template-columns: 160px 1fr;
+    gap: 20px;
+    align-items: center;
+    transition: background 0.2s ease, border-color 0.2s ease;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .panel::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: 3px;
+    border-radius: 10px 0 0 10px;
+  }
+
+  .panel[data-bits="32"]::before { background: var(--accent-32); }
+  .panel[data-bits="16"]::before { background: var(--accent-16); }
+  .panel[data-bits="8"]::before  { background: var(--accent-8); }
+  .panel[data-bits="4"]::before  { background: var(--accent-4); }
+  .panel[data-bits="2"]::before  { background: var(--accent-2); }
+
+  .panel:hover {
+    background: var(--bg-panel-hover);
+    border-color: #222240;
+  }
+
+  .panel-meta {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .panel-meta .bits {
+    font-family: 'Syne', sans-serif;
+    font-weight: 800;
+    font-size: 26px;
+    line-height: 1;
+    letter-spacing: -1px;
+  }
+
+  .panel[data-bits="32"] .bits { color: var(--accent-32); }
+  .panel[data-bits="16"] .bits { color: var(--accent-16); }
+  .panel[data-bits="8"]  .bits { color: var(--accent-8); }
+  .panel[data-bits="4"]  .bits { color: var(--accent-4); }
+  .panel[data-bits="2"]  .bits { color: var(--accent-2); }
+
+  .panel-meta .detail {
+    font-size: 11px;
+    font-weight: 300;
+    color: var(--text-dim);
+    letter-spacing: 0.3px;
+    line-height: 1.4;
+  }
+
+  .panel-meta .detail strong {
+    font-weight: 500;
+    color: var(--text);
+  }
+
+  .panel-meta .metrics {
+    font-size: 10px;
+    font-weight: 400;
+    color: var(--text-dim);
+    margin-top: 2px;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.6;
+  }
+
+  .panel-meta .metrics span {
+    font-weight: 500;
+  }
+
+  .panel[data-bits="32"] .metrics span { color: var(--accent-32); }
+  .panel[data-bits="16"] .metrics span { color: var(--accent-16); }
+  .panel[data-bits="8"]  .metrics span { color: var(--accent-8); }
+  .panel[data-bits="4"]  .metrics span { color: var(--accent-4); }
+  .panel[data-bits="2"]  .metrics span { color: var(--accent-2); }
+
+  .canvas-area {
+    display: flex;
+    gap: 4px;
+    height: 90px;
+  }
+
+  .canvas-wrap {
+    position: relative;
+    flex: 1;
+    border-radius: 6px;
+    overflow: hidden;
+    background:
+      repeating-linear-gradient(90deg, var(--grid) 0 1px, transparent 1px 80px),
+      repeating-linear-gradient(0deg, var(--grid) 0 1px, transparent 1px 45px);
+  }
+
+  .canvas-wrap canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+
+  .canvas-wrap.mini {
+    flex: 0 0 200px;
+    background:
+      repeating-linear-gradient(90deg, var(--grid) 0 1px, transparent 1px 40px),
+      repeating-linear-gradient(0deg, var(--grid) 0 1px, transparent 1px 45px);
+  }
+
+  .canvas-wrap .canvas-label {
+    position: absolute;
+    top: 4px;
+    right: 6px;
+    font-size: 9px;
+    font-weight: 500;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    color: rgba(255,255,255,0.15);
+    pointer-events: none;
+  }
+
+  /* ── Analysis section ── */
+  .analysis-section {
+    max-width: 1400px;
+    margin: 0 auto 48px;
+    padding: 0 48px;
+  }
+
+  .analysis-section.hidden { display: none; }
+
+  .analysis-header {
+    font-family: 'Syne', sans-serif;
+    font-weight: 700;
+    font-size: 18px;
+    color: var(--text-bright);
+    margin-bottom: 14px;
+    letter-spacing: -0.5px;
+  }
+
+  .analysis-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+  }
+
+  .analysis-card {
+    background: var(--bg-panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 18px 22px 14px;
+    transition: background 0.2s ease;
+  }
+
+  .analysis-card:hover { background: var(--bg-panel-hover); }
+
+  .analysis-card .card-title {
+    font-size: 11px;
+    font-weight: 500;
+    text-transform: uppercase;
+    letter-spacing: 1.5px;
+    color: var(--text-dim);
+    margin-bottom: 12px;
+  }
+
+  .analysis-card canvas {
+    display: block;
+    width: 100%;
+    height: 180px;
+  }
+
+  .legend {
+    display: flex;
+    gap: 16px;
+    flex-wrap: wrap;
+    margin-top: 10px;
+  }
+
+  .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 10px;
+    color: var(--text-dim);
+  }
+
+  .legend-item .dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+  }
+
+  @media (max-width: 900px) {
+    header, .mode-bar, .controls, .panels, .analysis-section { padding-left: 20px; padding-right: 20px; }
+    header h1 { font-size: 28px; }
+    .controls { flex-direction: column; gap: 14px; align-items: flex-start; }
+    .panel { grid-template-columns: 120px 1fr; gap: 12px; padding: 14px 16px 10px; }
+    .panel-meta .bits { font-size: 20px; }
+    .canvas-area { height: 70px; }
+    .canvas-wrap.mini { flex: 0 0 120px; }
+    .analysis-grid { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<div class="grain"></div>
+
+<header>
+  <h1>Signal <span>Quantization</span></h1>
+  <p class="subtitle">Visualizing bit-depth reduction — from 32-bit float down to 2-bit</p>
+</header>
+
+<div class="glossary" style="max-width:1400px;margin:20px auto 0;padding:0 48px;">
+  <details style="background:var(--bg-panel);border:1px solid var(--border);border-radius:10px;padding:14px 20px;">
+    <summary style="cursor:pointer;font-size:12px;font-weight:500;color:var(--text-bright);letter-spacing:0.5px;">Glossary — What do these error metrics mean?</summary>
+    <div style="margin-top:12px;font-size:11px;color:var(--text-dim);line-height:1.8;columns:2;column-gap:32px;">
+      <p><strong style="color:var(--text)">MSE (Mean Squared Error)</strong> — Average of (original - quantized)&sup2; across all samples. Measures total distortion power. Lower = better. Formula: MSE = (1/N) &Sigma; (x&#7522; - x&#771;&#7522;)&sup2;</p>
+      <p style="margin-top:8px"><strong style="color:var(--text)">Total Squared Error</strong> — Sum of all squared errors without averaging: &Sigma; (x&#7522; - x&#771;&#7522;)&sup2; = N &times; MSE. Shows the absolute error budget consumed.</p>
+      <p style="margin-top:8px"><strong style="color:var(--text)">Cosine Similarity</strong> — Measures directional alignment between original and quantized vectors: cos(&theta;) = (x &middot; x&#771;) / (||x|| &middot; ||x&#771;||). Range [-1, 1]. A value of 1.0 means perfect preservation of direction. Critical for embeddings where direction = meaning.</p>
+      <p style="margin-top:8px"><strong style="color:var(--text)">PSNR (Peak Signal-to-Noise Ratio)</strong> — 10 &middot; log&#8321;&#8320;(peak&sup2; / MSE), in decibels. Higher = better. Common in signal processing. Infinity at 32-bit (zero error).</p>
+      <p style="margin-top:8px"><strong style="color:var(--text)">SNR (Signal-to-Noise Ratio)</strong> — Ratio of signal power to quantization noise power: 10 &middot; log&#8321;&#8320;(signal_var / MSE). Each bit adds ~6 dB of SNR.</p>
+    </div>
+  </details>
+</div>
+
+<div class="mode-bar">
+  <span class="section-label">Signal</span>
+  <button class="toggle-btn active" data-signal="sine">Sine Wave</button>
+  <button class="toggle-btn" data-signal="embedding">LLM Embedding</button>
+  <div class="separator"></div>
+  <span class="section-label">View</span>
+  <button class="toggle-btn active" data-view="waveform">Waveform</button>
+  <button class="toggle-btn" data-view="error">Error + FFT</button>
+</div>
+
+<div class="controls" id="sineControls">
+  <div class="control-group">
+    <label>Frequency</label>
+    <input type="range" id="freq" min="0.5" max="8" step="0.1" value="2">
+    <span class="control-value" id="freqVal">2.0 Hz</span>
+  </div>
+  <div class="control-group">
+    <label>Amplitude</label>
+    <input type="range" id="amp" min="0.1" max="1" step="0.01" value="0.85">
+    <span class="control-value" id="ampVal">0.85</span>
+  </div>
+  <div class="control-group">
+    <label>Phase</label>
+    <input type="range" id="phase" min="0" max="6.283" step="0.01" value="0">
+    <span class="control-value" id="phaseVal">0.00</span>
+  </div>
+</div>
+
+<div class="controls hidden" id="embeddingControls">
+  <div class="control-group">
+    <label>Dimensions</label>
+    <input type="range" id="dims" min="64" max="1024" step="64" value="512">
+    <span class="control-value" id="dimsVal">512</span>
+  </div>
+  <div class="control-group">
+    <label>Seed</label>
+    <input type="range" id="seed" min="1" max="100" step="1" value="42">
+    <span class="control-value" id="seedVal">42</span>
+  </div>
+  <div class="control-group">
+    <label>Sparsity</label>
+    <input type="range" id="sparsity" min="0" max="0.8" step="0.05" value="0.3">
+    <span class="control-value" id="sparsityVal">0.30</span>
+  </div>
+</div>
+
+<div class="panels" id="panels"></div>
+
+<div class="analysis-section hidden" id="analysisSection">
+  <div class="analysis-header">Error Analysis</div>
+  <div class="analysis-grid">
+    <div class="analysis-card">
+      <div class="card-title">Error Distribution (Histogram)</div>
+      <canvas id="histCanvas"></canvas>
+      <div class="legend" id="histLegend"></div>
+    </div>
+    <div class="analysis-card">
+      <div class="card-title">Frequency Spectrum of Error (FFT)</div>
+      <canvas id="fftCanvas"></canvas>
+      <div class="legend" id="fftLegend"></div>
+    </div>
+    <div class="analysis-card">
+      <div class="card-title">Cosine Similarity to Original</div>
+      <canvas id="cosineCanvas"></canvas>
+    </div>
+    <div class="analysis-card">
+      <div class="card-title">Cumulative Error</div>
+      <canvas id="cumulCanvas"></canvas>
+      <div class="legend" id="cumulLegend"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ── State ──
+let signalMode = 'sine';  // 'sine' | 'embedding'
+let viewMode = 'waveform'; // 'waveform' | 'error'
+let embeddingCache = null;
+
+const bitDepths = [32, 16, 8, 4, 2];
+const colors = {
+  32: '#4af5c6',
+  16: '#47b8f5',
+  8:  '#a78bfa',
+  4:  '#f59e0b',
+  2:  '#f43f5e',
+};
+
+// ── Seeded PRNG (mulberry32) ──
+function mulberry32(a) {
+  return function() {
+    a |= 0; a = a + 0x6D2B79F5 | 0;
+    let t = Math.imul(a ^ a >>> 15, 1 | a);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+
+// Box-Muller for gaussian
+function gaussianPair(rng) {
+  const u1 = rng();
+  const u2 = rng();
+  const z0 = Math.sqrt(-2 * Math.log(u1 + 1e-10)) * Math.cos(2 * Math.PI * u2);
+  const z1 = Math.sqrt(-2 * Math.log(u1 + 1e-10)) * Math.sin(2 * Math.PI * u2);
+  return [z0, z1];
+}
+
+// Generate LLM-like embedding vector
+// Real embeddings are ~N(0, 1/sqrt(d)) with some structure:
+// clustered activations, slight correlations, long tails
+function generateEmbedding(dims, seed, sparsity) {
+  const rng = mulberry32(seed);
+  const scale = 1 / Math.sqrt(dims);
+  const values = [];
+
+  for (let i = 0; i < dims; i += 2) {
+    const [z0, z1] = gaussianPair(rng);
+    values.push(z0 * scale);
+    if (i + 1 < dims) values.push(z1 * scale);
+  }
+
+  // Add structure: a few "feature clusters" with correlated activations
+  const numClusters = 3 + Math.floor(rng() * 5);
+  for (let c = 0; c < numClusters; c++) {
+    const center = Math.floor(rng() * dims);
+    const width = 5 + Math.floor(rng() * 20);
+    const strength = (rng() * 2 - 1) * scale * 4;
+    for (let j = -width; j <= width; j++) {
+      const idx = (center + j + dims) % dims;
+      const falloff = Math.exp(-(j * j) / (2 * (width / 3) * (width / 3)));
+      values[idx] += strength * falloff;
+    }
+  }
+
+  // Apply sparsity: zero out a fraction of dimensions
+  for (let i = 0; i < dims; i++) {
+    if (rng() < sparsity) values[i] = 0;
+  }
+
+  // L2-normalize (common for embeddings)
+  let norm = 0;
+  for (let i = 0; i < dims; i++) norm += values[i] * values[i];
+  norm = Math.sqrt(norm) || 1;
+  for (let i = 0; i < dims; i++) values[i] /= norm;
+
+  return values;
+}
+
+// ── Quantize ──
+function quantize(value, levels, minVal, maxVal) {
+  const range = maxVal - minVal || 1;
+  const step = range / (levels - 1);
+  const clamped = Math.max(minVal, Math.min(maxVal, value));
+  return Math.round((clamped - minVal) / step) * step + minVal;
+}
+
+// ── Simple DFT (for error signal FFT) ──
+function dft(signal, numBins) {
+  const N = signal.length;
+  const magnitudes = [];
+  for (let k = 0; k < numBins; k++) {
+    let re = 0, im = 0;
+    for (let n = 0; n < N; n++) {
+      const angle = (2 * Math.PI * k * n) / N;
+      re += signal[n] * Math.cos(angle);
+      im -= signal[n] * Math.sin(angle);
+    }
+    magnitudes.push(Math.sqrt(re * re + im * im) / N);
+  }
+  return magnitudes;
+}
+
+// ── Cosine similarity ──
+function cosineSim(a, b) {
+  let dot = 0, normA = 0, normB = 0;
+  for (let i = 0; i < a.length; i++) {
+    dot += a[i] * b[i];
+    normA += a[i] * a[i];
+    normB += b[i] * b[i];
+  }
+  return dot / (Math.sqrt(normA) * Math.sqrt(normB) || 1);
+}
+
+// ── Build panels ──
+const panelsContainer = document.getElementById('panels');
+const panels = {};
+
+bitDepths.forEach(bits => {
+  const levels = Math.pow(2, bits);
+  const panel = document.createElement('div');
+  panel.className = 'panel';
+  panel.dataset.bits = bits;
+
+  panel.innerHTML = `
+    <div class="panel-meta">
+      <div class="bits">${bits}-bit</div>
+      <div class="detail"><strong>${levels.toLocaleString()}</strong> levels</div>
+      <div class="metrics">
+        MSE: <span class="mse-val">0</span><br>
+        Total err: <span class="tse-val">0</span><br>
+        Cosine: <span class="cos-val">1.000</span><br>
+        PSNR: <span class="psnr-val">—</span>
+      </div>
+    </div>
+    <div class="canvas-area">
+      <div class="canvas-wrap">
+        <canvas class="wave-canvas"></canvas>
+        <div class="canvas-label">signal</div>
+      </div>
+      <div class="canvas-wrap mini error-canvas-wrap">
+        <canvas class="error-canvas"></canvas>
+        <div class="canvas-label">total error</div>
+      </div>
+    </div>
+  `;
+
+  panelsContainer.appendChild(panel);
+
+  panels[bits] = {
+    el: panel,
+    canvas: panel.querySelector('.wave-canvas'),
+    ctx: panel.querySelector('.wave-canvas').getContext('2d'),
+    errCanvas: panel.querySelector('.error-canvas'),
+    errCtx: panel.querySelector('.error-canvas').getContext('2d'),
+    mseEl: panel.querySelector('.mse-val'),
+    tseEl: panel.querySelector('.tse-val'),
+    cosEl: panel.querySelector('.cos-val'),
+    psnrEl: panel.querySelector('.psnr-val'),
+    levels,
+  };
+});
+
+// ── Generate signal ──
+function getSignal(numSamples) {
+  if (signalMode === 'sine') {
+    const freq = parseFloat(document.getElementById('freq').value);
+    const amp = parseFloat(document.getElementById('amp').value);
+    const phase = parseFloat(document.getElementById('phase').value);
+    const values = [];
+    for (let i = 0; i < numSamples; i++) {
+      const t = i / numSamples;
+      values.push(amp * Math.sin(2 * Math.PI * freq * t + phase));
+    }
+    return values;
+  } else {
+    const dims = parseInt(document.getElementById('dims').value);
+    const seed = parseInt(document.getElementById('seed').value);
+    const sparsity = parseFloat(document.getElementById('sparsity').value);
+    const emb = generateEmbedding(dims, seed, sparsity);
+    // Resample to numSamples via linear interpolation
+    const values = [];
+    for (let i = 0; i < numSamples; i++) {
+      const pos = (i / numSamples) * (emb.length - 1);
+      const lo = Math.floor(pos);
+      const hi = Math.min(lo + 1, emb.length - 1);
+      const frac = pos - lo;
+      values.push(emb[lo] * (1 - frac) + emb[hi] * frac);
+    }
+    return values;
+  }
+}
+
+function getSignalRange(values) {
+  let mn = Infinity, mx = -Infinity;
+  for (const v of values) {
+    if (v < mn) mn = v;
+    if (v > mx) mx = v;
+  }
+  return [mn, mx];
+}
+
+// ── Draw waveform panels ──
+function drawPanels() {
+  // Update control displays
+  if (signalMode === 'sine') {
+    document.getElementById('freqVal').textContent = parseFloat(document.getElementById('freq').value).toFixed(1) + ' Hz';
+    document.getElementById('ampVal').textContent = parseFloat(document.getElementById('amp').value).toFixed(2);
+    document.getElementById('phaseVal').textContent = parseFloat(document.getElementById('phase').value).toFixed(2);
+  } else {
+    document.getElementById('dimsVal').textContent = document.getElementById('dims').value;
+    document.getElementById('seedVal').textContent = document.getElementById('seed').value;
+    document.getElementById('sparsityVal').textContent = parseFloat(document.getElementById('sparsity').value).toFixed(2);
+  }
+
+  // We need a reference sample count — use the first canvas width
+  const firstRect = panels[32].canvas.getBoundingClientRect();
+  const numSamples = Math.floor(firstRect.width) || 600;
+  const signal = getSignal(numSamples);
+  const [sigMin, sigMax] = getSignalRange(signal);
+
+  // Store for analysis
+  window._lastSignal = signal;
+  window._lastQuantized = {};
+
+  bitDepths.forEach(bits => {
+    const p = panels[bits];
+    const dpr = window.devicePixelRatio || 1;
+
+    // Main canvas
+    const rect = p.canvas.getBoundingClientRect();
+    const w = rect.width, h = rect.height;
+    p.canvas.width = w * dpr;
+    p.canvas.height = h * dpr;
+    p.ctx.scale(dpr, dpr);
+    p.ctx.clearRect(0, 0, w, h);
+
+    // Error canvas
+    const eRect = p.errCanvas.getBoundingClientRect();
+    const ew = eRect.width, eh = eRect.height;
+    p.errCanvas.width = ew * dpr;
+    p.errCanvas.height = eh * dpr;
+    p.errCtx.scale(dpr, dpr);
+    p.errCtx.clearRect(0, 0, ew, eh);
+
+    const midY = h / 2;
+    const ampPx = (h / 2) * 0.85;
+    const range = Math.max(Math.abs(sigMin), Math.abs(sigMax)) || 1;
+
+    // Quantize
+    const quantized = [];
+    const errors = [];
+    let mse = 0;
+
+    for (let i = 0; i < signal.length; i++) {
+      const orig = signal[i];
+      const q = bits === 32 ? orig : quantize(orig, p.levels, sigMin, sigMax);
+      const err = orig - q;
+      mse += err * err;
+      quantized.push(q);
+      errors.push(err);
+    }
+    mse /= signal.length;
+
+    window._lastQuantized[bits] = quantized;
+
+    const cos = cosineSim(signal, quantized);
+
+    // ── Draw main canvas ──
+    const ctx = p.ctx;
+    const toY = v => midY - (v / range) * ampPx;
+
+    // Reference signal (faint)
+    ctx.beginPath();
+    ctx.strokeStyle = 'rgba(255,255,255,0.07)';
+    ctx.lineWidth = 1.5;
+    for (let i = 0; i < signal.length; i++) {
+      const x = (i / signal.length) * w;
+      i === 0 ? ctx.moveTo(x, toY(signal[i])) : ctx.lineTo(x, toY(signal[i]));
+    }
+    ctx.stroke();
+
+    // Error shading
+    if (bits < 32) {
+      ctx.beginPath();
+      for (let i = 0; i < signal.length; i++) {
+        const x = (i / signal.length) * w;
+        i === 0 ? ctx.moveTo(x, toY(signal[i])) : ctx.lineTo(x, toY(signal[i]));
+      }
+      for (let i = signal.length - 1; i >= 0; i--) {
+        const x = (i / signal.length) * w;
+        ctx.lineTo(x, toY(quantized[i]));
+      }
+      ctx.closePath();
+      ctx.fillStyle = colors[bits] + '15';
+      ctx.fill();
+    }
+
+    // Quantized signal
+    ctx.beginPath();
+    ctx.strokeStyle = colors[bits];
+    ctx.lineWidth = bits <= 4 ? 2 : 1.5;
+
+    if (bits <= 8 && signalMode === 'sine') {
+      for (let i = 0; i < quantized.length; i++) {
+        const x = (i / signal.length) * w;
+        if (i === 0) {
+          ctx.moveTo(x, toY(quantized[i]));
+        } else {
+          const px = ((i - 1) / signal.length) * w;
+          ctx.lineTo(x, toY(quantized[i - 1]));
+          ctx.lineTo(x, toY(quantized[i]));
+        }
+      }
+    } else {
+      for (let i = 0; i < quantized.length; i++) {
+        const x = (i / signal.length) * w;
+        i === 0 ? ctx.moveTo(x, toY(quantized[i])) : ctx.lineTo(x, toY(quantized[i]));
+      }
+    }
+    ctx.stroke();
+
+    // Zero line
+    ctx.beginPath();
+    ctx.strokeStyle = 'rgba(255,255,255,0.04)';
+    ctx.lineWidth = 1;
+    ctx.setLineDash([4, 4]);
+    ctx.moveTo(0, midY);
+    ctx.lineTo(w, midY);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Store computed values for shared-scale error canvas pass
+    p._mse = mse;
+    p._tse = mse * signal.length;
+    p._cos = cos;
+    p._errors = errors;
+    p._ew = ew;
+    p._eh = eh;
+  });
+
+  // ── Shared-scale error canvases ──
+  // Find the max total squared error across ALL bit depths for consistent scaling
+  let globalMaxTSE = 0;
+  const sigRange = Math.max(Math.abs(sigMin), Math.abs(sigMax)) || 1;
+  bitDepths.forEach(bits => {
+    globalMaxTSE = Math.max(globalMaxTSE, panels[bits]._tse);
+  });
+  globalMaxTSE = globalMaxTSE || 1;
+
+  bitDepths.forEach(bits => {
+    const p = panels[bits];
+    const ectx = p.errCtx;
+    const ew = p._ew, eh = p._eh;
+    const errors = p._errors;
+    const tse = p._tse;
+    const mse = p._mse;
+    const cos = p._cos;
+
+    // Draw total error bar (filled proportional bar + numeric label)
+    const barPad = { l: 6, r: 6, t: 14, b: 14 };
+    const barW = ew - barPad.l - barPad.r;
+    const barH = eh - barPad.t - barPad.b;
+    const fillRatio = globalMaxTSE > 0 ? tse / globalMaxTSE : 0;
+
+    // Background track
+    ectx.fillStyle = 'rgba(255,255,255,0.03)';
+    ectx.beginPath();
+    ectx.roundRect(barPad.l, barPad.t, barW, barH, 4);
+    ectx.fill();
+
+    // Filled bar
+    if (fillRatio > 0.001) {
+      const grad = ectx.createLinearGradient(barPad.l, 0, barPad.l + barW * fillRatio, 0);
+      grad.addColorStop(0, colors[bits] + '50');
+      grad.addColorStop(1, colors[bits]);
+      ectx.fillStyle = grad;
+      ectx.beginPath();
+      ectx.roundRect(barPad.l, barPad.t, Math.max(4, barW * fillRatio), barH, 4);
+      ectx.fill();
+    }
+
+    // Label: total squared error value
+    ectx.font = '10px JetBrains Mono';
+    ectx.textAlign = 'center';
+    ectx.fillStyle = bits === 32 ? 'rgba(255,255,255,0.2)' : colors[bits];
+    const label = bits === 32 ? '0' : tse.toFixed(2);
+    ectx.fillText(label, ew / 2, eh / 2 + 3);
+
+    // Small label at top
+    ectx.font = '8px JetBrains Mono';
+    ectx.fillStyle = 'rgba(255,255,255,0.15)';
+    ectx.fillText('TSE', ew / 2, 10);
+
+    // ── Update metrics ──
+    const peak = sigRange;
+    const psnr = mse > 0 ? 10 * Math.log10(peak * peak / mse) : Infinity;
+
+    if (bits === 32) {
+      p.mseEl.textContent = '≈ 0';
+      p.tseEl.textContent = '0';
+      p.cosEl.textContent = '1.000000';
+      p.psnrEl.textContent = '∞ dB';
+    } else {
+      p.mseEl.textContent = mse < 0.000001 ? '< 0.000001' : mse.toFixed(6);
+      p.tseEl.textContent = tse.toFixed(4);
+      p.cosEl.textContent = cos.toFixed(6);
+      p.psnrEl.textContent = isFinite(psnr) ? psnr.toFixed(1) + ' dB' : '∞ dB';
+    }
+  });
+}
+
+// ── Draw analysis section ──
+function drawAnalysis() {
+  const signal = window._lastSignal;
+  const quantizedMap = window._lastQuantized;
+  if (!signal || !quantizedMap) return;
+
+  const dpr = window.devicePixelRatio || 1;
+
+  // ── 1. Error histogram ──
+  const histCanvas = document.getElementById('histCanvas');
+  const hctx = histCanvas.getContext('2d');
+  const hr = histCanvas.getBoundingClientRect();
+  histCanvas.width = hr.width * dpr;
+  histCanvas.height = hr.height * dpr;
+  hctx.scale(dpr, dpr);
+  hctx.clearRect(0, 0, hr.width, hr.height);
+
+  const numBins = 60;
+  const bitsToPlot = [16, 8, 4, 2]; // skip 32
+
+  // Find global error range
+  let globalMaxErr = 0;
+  for (const bits of bitsToPlot) {
+    const q = quantizedMap[bits];
+    for (let i = 0; i < signal.length; i++) {
+      globalMaxErr = Math.max(globalMaxErr, Math.abs(signal[i] - q[i]));
+    }
+  }
+  globalMaxErr = globalMaxErr || 0.01;
+
+  const binWidth = (2 * globalMaxErr) / numBins;
+  let maxCount = 0;
+
+  const histograms = {};
+  for (const bits of bitsToPlot) {
+    const q = quantizedMap[bits];
+    const bins = new Array(numBins).fill(0);
+    for (let i = 0; i < signal.length; i++) {
+      const err = signal[i] - q[i];
+      const bin = Math.min(numBins - 1, Math.max(0, Math.floor((err + globalMaxErr) / binWidth)));
+      bins[bin]++;
+    }
+    for (const c of bins) maxCount = Math.max(maxCount, c);
+    histograms[bits] = bins;
+  }
+
+  const hPad = { l: 30, r: 10, t: 10, b: 24 };
+  const hW = hr.width - hPad.l - hPad.r;
+  const hH = hr.height - hPad.t - hPad.b;
+
+  // Axes
+  hctx.strokeStyle = 'rgba(255,255,255,0.08)';
+  hctx.lineWidth = 1;
+  hctx.beginPath();
+  hctx.moveTo(hPad.l, hPad.t);
+  hctx.lineTo(hPad.l, hPad.t + hH);
+  hctx.lineTo(hPad.l + hW, hPad.t + hH);
+  hctx.stroke();
+
+  // Draw histograms overlaid with transparency
+  for (const bits of bitsToPlot) {
+    const bins = histograms[bits];
+    hctx.fillStyle = colors[bits] + '40';
+    hctx.strokeStyle = colors[bits] + '90';
+    hctx.lineWidth = 1;
+
+    hctx.beginPath();
+    hctx.moveTo(hPad.l, hPad.t + hH);
+    for (let b = 0; b < numBins; b++) {
+      const x = hPad.l + (b / numBins) * hW;
+      const bw = hW / numBins;
+      const bh = (bins[b] / maxCount) * hH;
+      hctx.lineTo(x, hPad.t + hH - bh);
+      hctx.lineTo(x + bw, hPad.t + hH - bh);
+    }
+    hctx.lineTo(hPad.l + hW, hPad.t + hH);
+    hctx.closePath();
+    hctx.fill();
+    hctx.stroke();
+  }
+
+  // Axis labels
+  hctx.font = '9px JetBrains Mono';
+  hctx.fillStyle = 'rgba(255,255,255,0.25)';
+  hctx.textAlign = 'center';
+  hctx.fillText((-globalMaxErr).toFixed(3), hPad.l, hPad.t + hH + 14);
+  hctx.fillText('0', hPad.l + hW / 2, hPad.t + hH + 14);
+  hctx.fillText(globalMaxErr.toFixed(3), hPad.l + hW, hPad.t + hH + 14);
+
+  // Legend
+  const histLegend = document.getElementById('histLegend');
+  histLegend.innerHTML = bitsToPlot.map(b =>
+    `<div class="legend-item"><div class="dot" style="background:${colors[b]}"></div>${b}-bit</div>`
+  ).join('');
+
+  // ── 2. FFT of error ──
+  const fftCanvas = document.getElementById('fftCanvas');
+  const fctx = fftCanvas.getContext('2d');
+  const fr = fftCanvas.getBoundingClientRect();
+  fftCanvas.width = fr.width * dpr;
+  fftCanvas.height = fr.height * dpr;
+  fctx.scale(dpr, dpr);
+  fctx.clearRect(0, 0, fr.width, fr.height);
+
+  const fftBins = Math.min(128, Math.floor(signal.length / 2));
+  const fPad = { l: 30, r: 10, t: 10, b: 24 };
+  const fW = fr.width - fPad.l - fPad.r;
+  const fH = fr.height - fPad.t - fPad.b;
+
+  // Axes
+  fctx.strokeStyle = 'rgba(255,255,255,0.08)';
+  fctx.lineWidth = 1;
+  fctx.beginPath();
+  fctx.moveTo(fPad.l, fPad.t);
+  fctx.lineTo(fPad.l, fPad.t + fH);
+  fctx.lineTo(fPad.l + fW, fPad.t + fH);
+  fctx.stroke();
+
+  let globalMaxMag = 0;
+  const fftResults = {};
+  for (const bits of bitsToPlot) {
+    const q = quantizedMap[bits];
+    const errSignal = signal.map((v, i) => v - q[i]);
+    // Use a faster approximate: subsample for DFT
+    const sub = errSignal.length > 512 ? errSignal.filter((_, i) => i % Math.ceil(errSignal.length / 512) === 0) : errSignal;
+    const mags = dft(sub, fftBins);
+    for (const m of mags) globalMaxMag = Math.max(globalMaxMag, m);
+    fftResults[bits] = mags;
+  }
+  globalMaxMag = globalMaxMag || 0.001;
+
+  for (const bits of bitsToPlot) {
+    const mags = fftResults[bits];
+    fctx.beginPath();
+    fctx.strokeStyle = colors[bits];
+    fctx.lineWidth = 1.5;
+    for (let k = 1; k < mags.length; k++) {
+      const x = fPad.l + ((k - 1) / (mags.length - 1)) * fW;
+      const y = fPad.t + fH - (mags[k] / globalMaxMag) * fH;
+      k === 1 ? fctx.moveTo(x, y) : fctx.lineTo(x, y);
+    }
+    fctx.stroke();
+
+    // Fill under
+    fctx.lineTo(fPad.l + fW, fPad.t + fH);
+    fctx.lineTo(fPad.l, fPad.t + fH);
+    fctx.closePath();
+    fctx.fillStyle = colors[bits] + '10';
+    fctx.fill();
+  }
+
+  fctx.font = '9px JetBrains Mono';
+  fctx.fillStyle = 'rgba(255,255,255,0.25)';
+  fctx.textAlign = 'center';
+  fctx.fillText('DC', fPad.l, fPad.t + fH + 14);
+  fctx.fillText('Nyquist', fPad.l + fW, fPad.t + fH + 14);
+
+  document.getElementById('fftLegend').innerHTML = bitsToPlot.map(b =>
+    `<div class="legend-item"><div class="dot" style="background:${colors[b]}"></div>${b}-bit</div>`
+  ).join('');
+
+  // ── 3. Cosine similarity bar chart ──
+  const cosCanvas = document.getElementById('cosineCanvas');
+  const cctx = cosCanvas.getContext('2d');
+  const cr = cosCanvas.getBoundingClientRect();
+  cosCanvas.width = cr.width * dpr;
+  cosCanvas.height = cr.height * dpr;
+  cctx.scale(dpr, dpr);
+  cctx.clearRect(0, 0, cr.width, cr.height);
+
+  const cPad = { l: 50, r: 20, t: 16, b: 30 };
+  const cW = cr.width - cPad.l - cPad.r;
+  const cH = cr.height - cPad.t - cPad.b;
+
+  const allBits = [32, 16, 8, 4, 2];
+  const barH = (cH - (allBits.length - 1) * 6) / allBits.length;
+
+  allBits.forEach((bits, idx) => {
+    const sim = cosineSim(signal, quantizedMap[bits]);
+    const y = cPad.t + idx * (barH + 6);
+
+    // Background track
+    cctx.fillStyle = 'rgba(255,255,255,0.03)';
+    cctx.beginPath();
+    cctx.roundRect(cPad.l, y, cW, barH, 4);
+    cctx.fill();
+
+    // Value bar
+    const barW = Math.max(2, sim * cW);
+    const grad = cctx.createLinearGradient(cPad.l, 0, cPad.l + barW, 0);
+    grad.addColorStop(0, colors[bits] + '60');
+    grad.addColorStop(1, colors[bits]);
+    cctx.fillStyle = grad;
+    cctx.beginPath();
+    cctx.roundRect(cPad.l, y, barW, barH, 4);
+    cctx.fill();
+
+    // Label
+    cctx.font = '11px Syne';
+    cctx.fillStyle = colors[bits];
+    cctx.textAlign = 'right';
+    cctx.fillText(bits + '-bit', cPad.l - 8, y + barH / 2 + 4);
+
+    // Value
+    cctx.font = '10px JetBrains Mono';
+    cctx.fillStyle = 'rgba(255,255,255,0.6)';
+    cctx.textAlign = 'left';
+    const label = sim >= 0.999999 ? '1.000000' : sim.toFixed(6);
+    cctx.fillText(label, cPad.l + barW + 8, y + barH / 2 + 3);
+  });
+
+  // ── 4. Cumulative error ──
+  const cumulCanvas = document.getElementById('cumulCanvas');
+  const mctx = cumulCanvas.getContext('2d');
+  const mr = cumulCanvas.getBoundingClientRect();
+  cumulCanvas.width = mr.width * dpr;
+  cumulCanvas.height = mr.height * dpr;
+  mctx.scale(dpr, dpr);
+  mctx.clearRect(0, 0, mr.width, mr.height);
+
+  const mPad = { l: 30, r: 10, t: 10, b: 24 };
+  const mW = mr.width - mPad.l - mPad.r;
+  const mH = mr.height - mPad.t - mPad.b;
+
+  // Axes
+  mctx.strokeStyle = 'rgba(255,255,255,0.08)';
+  mctx.lineWidth = 1;
+  mctx.beginPath();
+  mctx.moveTo(mPad.l, mPad.t);
+  mctx.lineTo(mPad.l, mPad.t + mH);
+  mctx.lineTo(mPad.l + mW, mPad.t + mH);
+  mctx.stroke();
+
+  let globalMaxCumul = 0;
+  const cumulData = {};
+  for (const bits of bitsToPlot) {
+    const q = quantizedMap[bits];
+    const cumul = [];
+    let sum = 0;
+    for (let i = 0; i < signal.length; i++) {
+      const err = signal[i] - q[i];
+      sum += err * err;
+      cumul.push(sum);
+    }
+    globalMaxCumul = Math.max(globalMaxCumul, sum);
+    cumulData[bits] = cumul;
+  }
+  globalMaxCumul = globalMaxCumul || 0.001;
+
+  for (const bits of bitsToPlot) {
+    const cumul = cumulData[bits];
+    mctx.beginPath();
+    mctx.strokeStyle = colors[bits];
+    mctx.lineWidth = 1.5;
+    for (let i = 0; i < cumul.length; i++) {
+      const x = mPad.l + (i / cumul.length) * mW;
+      const y = mPad.t + mH - (cumul[i] / globalMaxCumul) * mH;
+      i === 0 ? mctx.moveTo(x, y) : mctx.lineTo(x, y);
+    }
+    mctx.stroke();
+  }
+
+  mctx.font = '9px JetBrains Mono';
+  mctx.fillStyle = 'rgba(255,255,255,0.25)';
+  mctx.textAlign = 'left';
+  mctx.fillText('0', mPad.l - 20, mPad.t + mH + 3);
+  mctx.textAlign = 'right';
+  mctx.fillText('N', mPad.l + mW, mPad.t + mH + 14);
+
+  document.getElementById('cumulLegend').innerHTML = bitsToPlot.map(b =>
+    `<div class="legend-item"><div class="dot" style="background:${colors[b]}"></div>${b}-bit</div>`
+  ).join('');
+}
+
+// ── Main draw ──
+function draw() {
+  drawPanels();
+  if (viewMode === 'error') {
+    drawAnalysis();
+  }
+}
+
+// ── Mode toggles ──
+document.querySelectorAll('.toggle-btn[data-signal]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.toggle-btn[data-signal]').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    signalMode = btn.dataset.signal;
+
+    document.getElementById('sineControls').classList.toggle('hidden', signalMode !== 'sine');
+    document.getElementById('embeddingControls').classList.toggle('hidden', signalMode !== 'embedding');
+
+    draw();
+  });
+});
+
+document.querySelectorAll('.toggle-btn[data-view]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.toggle-btn[data-view]').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    viewMode = btn.dataset.view;
+
+    document.getElementById('analysisSection').classList.toggle('hidden', viewMode !== 'error');
+
+    draw();
+  });
+});
+
+// ── Input listeners ──
+['freq', 'amp', 'phase', 'dims', 'seed', 'sparsity'].forEach(id => {
+  document.getElementById(id).addEventListener('input', draw);
+});
+
+window.addEventListener('resize', draw);
+
+draw();
+</script>
+</body>
+</html>
